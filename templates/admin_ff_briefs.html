@@ -1,0 +1,377 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+    <link rel="shortcut icon" href="/static/favicon.ico?v=v2" />
+    <link rel="apple-touch-icon" sizes="180x180" href="/static/apple-touch-icon.png?v=v2" />
+    <meta name="apple-mobile-web-app-title" content="FF_Lite" />
+    <link rel="manifest" href="/static/site.webmanifest?v=v2" />
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>ТЗ клиентов — админка</title>
+    <link rel="stylesheet" href="{{ url_for('static', filename='css/styles.css') }}">
+    <link rel="stylesheet" href="{{ url_for('static', filename='css/admin_nav.css') }}">
+</head>
+<body>
+<div class="container admin-panel">
+    <header>
+        <div class="header-content">
+            <h1>Технические задания клиентов</h1>
+            <div class="header-actions">
+                <a href="{{ url_for('admin_panel') }}" class="btn-back">← Админ-панель</a>
+                <span class="admin-name">{{ session.admin_username }}</span>
+                <a href="{{ url_for('admin_logout') }}" class="btn-logout">Выйти</a>
+            </div>
+        </div>
+    </header>
+
+    <main>
+        {% set admin_nav_active = 'briefs' %}
+        {% include 'partials/admin_nav_buttons.html' %}
+
+        <button type="button" id="admin-briefs-info-open" class="btn btn-secondary btn-small info-help-btn" aria-haspopup="dialog" aria-controls="admin-briefs-info-overlay" title="Подсказка">Инфо</button>
+
+        {% with messages = get_flashed_messages(with_categories=true) %}
+            {% if messages %}
+                {% for category, message in messages %}
+                    {% set css_cat = category.replace('ff_admin_', '') %}
+                    <div class="alert alert-{{ css_cat }}">{{ message }}</div>
+                {% endfor %}
+            {% endif %}
+        {% endwith %}
+
+        <section class="ff-admin-summary">
+            <div class="ff-admin-summary__card">
+                <span class="ff-admin-summary__label">Всего ТЗ</span>
+                <strong class="ff-admin-summary__value">{{ total }}</strong>
+            </div>
+            <div class="ff-admin-summary__card">
+                <span class="ff-admin-summary__label">Статусы</span>
+                <div class="ff-admin-summary__chips">
+                    {% for status in statuses %}
+                        <span class="ff-admin-chip status-{{ status }}">{{ status | status_label('brief') }}: {{ status_counts.get(status, 0) }}</span>
+                    {% endfor %}
+                </div>
+            </div>
+            <div class="ff-admin-summary__card">
+                <span class="ff-admin-summary__label">Маркетплейсы</span>
+                <div class="ff-admin-summary__chips">
+                    {% for marketplace in marketplaces %}
+                        <span class="ff-admin-chip">{{ marketplace }}: {{ marketplace_counts.get(marketplace, 0) }}</span>
+                    {% endfor %}
+                </div>
+            </div>
+            <div class="ff-admin-summary__card">
+                <span class="ff-admin-summary__label">Решения FF</span>
+                <div class="ff-admin-summary__chips">
+                    {% for status_option in decision_statuses %}
+                        <span class="ff-admin-chip">{{ status_option.label }}: {{ decision_counts.get(status_option.value, 0) }}</span>
+                    {% endfor %}
+                </div>
+            </div>
+        </section>
+
+        <section class="ff-admin-filters">
+            <form method="get" class="ff-admin-filter-form">
+                <div class="ff-admin-filter">
+                    <label for="search">Поиск</label>
+                    <input type="search" id="search" name="search" placeholder="Название, клиент, комментарий" value="{{ search_query }}">
+                </div>
+                <div class="ff-admin-filter">
+                    <label for="status">Статус</label>
+                    <select id="status" name="status">
+                        <option value="">Все</option>
+                        {% for status in statuses %}
+                            <option value="{{ status }}" {% if status_filter == status %}selected{% endif %}>{{ status | status_label('brief') }}</option>
+                        {% endfor %}
+                    </select>
+                </div>
+                <div class="ff-admin-filter">
+                    <label for="marketplace">Маркетплейс</label>
+                    <select id="marketplace" name="marketplace">
+                        <option value="">Все</option>
+                        {% for marketplace in marketplaces %}
+                            <option value="{{ marketplace }}" {% if marketplace_filter == marketplace %}selected{% endif %}>{{ marketplace }}</option>
+                        {% endfor %}
+                    </select>
+                </div>
+                <div class="ff-admin-filter">
+                    <label for="ff-status">Решение FF</label>
+                    <select id="ff-status" name="ff_status">
+                        <option value="">Все</option>
+                        {% for status_option in decision_statuses %}
+                            <option value="{{ status_option.value }}" {% if decision_filter == status_option.value %}selected{% endif %}>{{ status_option.label }}</option>
+                        {% endfor %}
+                    </select>
+                </div>
+                <div class="ff-admin-filter ff-admin-filter--actions">
+                    <button type="submit" class="btn btn-primary">Фильтровать</button>
+                    <a href="{{ url_for('admin_ff_briefs_index') }}" class="btn btn-secondary">Сбросить</a>
+                </div>
+            </form>
+        </section>
+
+        <section class="ff-admin-table">
+            {% if briefs %}
+                <div class="table-container">
+                    <table class="admin-table">
+                        <thead>
+                        <tr>
+                            <th>ID</th>
+                            <th>Название</th>
+                            <th>Клиент</th>
+                            <th>Маркетплейс</th>
+                            <th>Отгрузка</th>
+                            <th>Статус</th>
+                            <th>Решение FF</th>
+                            <th>Строк</th>
+                            <th>Обновлено</th>
+                            <th></th>
+                        </tr>
+                        </thead>
+                        <tbody>
+                        {% for brief in briefs %}
+                            <tr>
+                                <td>#{{ brief.id }}</td>
+                                <td>
+                                    <div class="ff-admin-title">{{ brief.title }}</div>
+                                    {% if brief.comment %}
+                                        <div class="ff-admin-comment">{{ brief.comment[:120] }}{% if brief.comment|length > 120 %}…{% endif %}</div>
+                                    {% endif %}
+                                </td>
+                                <td>
+                                    {% if brief.user %}
+                                        {{ brief.user.display_name or brief.user.email }}
+                                        <small class="client-email">{{ brief.user.email }} ({{ 'влад.' if brief.user.role == 'owner' else 'мен.' }})</small>
+                                    {% else %}
+                                        —
+                                    {% endif %}
+                                </td>
+                                <td>{{ brief.marketplace }}</td>
+                                <td>{{ brief.planned_ship_date.strftime('%d.%m.%Y') if brief.planned_ship_date else '—' }}</td>
+                                <td><span class="status-badge status-{{ brief.status }}">{{ brief.status | status_label('brief') }}</span></td>
+                                <td>
+                                    {% if brief.decision %}
+                                        <span class="status-badge status-{{ brief.decision.status }}">{{ decision_status_labels.get(brief.decision.status, brief.decision.status) }}</span>
+                                    {% else %}
+                                        <span class="status-badge status-pending">{{ decision_status_labels['pending'] }}</span>
+                                    {% endif %}
+                                </td>
+                                <td>{{ brief.items|length }}</td>
+                                <td>{{ brief.updated_at.strftime('%d.%m.%Y %H:%M') if brief.updated_at else '—' }}</td>
+                                <td class="actions">
+                                    <a href="{{ url_for('admin_ff_brief_operational', brief_id=brief.id) }}" class="btn btn-small btn-primary">Открыть</a>
+                                </td>
+                            </tr>
+                        {% endfor %}
+                        </tbody>
+                    </table>
+                </div>
+
+                <div class="pagination">
+                    <span>Стр. {{ page }} из {{ pages }}</span>
+                    <div class="pagination-controls">
+                        {% if page > 1 %}
+                            <a class="btn btn-secondary" href="{{ url_for('admin_ff_briefs_index', page=page-1, status=status_filter, marketplace=marketplace_filter, search=search_query) }}">← Назад</a>
+                        {% endif %}
+                        {% if page < pages %}
+                            <a class="btn btn-secondary" href="{{ url_for('admin_ff_briefs_index', page=page+1, status=status_filter, marketplace=marketplace_filter, search=search_query) }}">Вперёд →</a>
+                        {% endif %}
+                    </div>
+                </div>
+            {% else %}
+                <div class="empty-state">
+                    <h3>ТЗ не найдены</h3>
+                    <p>Попробуйте изменить фильтры или создать тестовое ТЗ для проверки.</p>
+                </div>
+            {% endif %}
+        </section>
+    </main>
+
+    <!-- Инфо-модалка: список ТЗ (админ) -->
+    <div class="modal-overlay" id="admin-briefs-info-overlay" hidden>
+        <div class="modal" role="dialog" aria-modal="true" aria-labelledby="admin-briefs-info-title">
+            <div class="modal__header">
+                <h4 id="admin-briefs-info-title">Зачем этот раздел</h4>
+                <button type="button" class="btn btn-link" data-admin-briefs-info-close title="Закрыть">×</button>
+            </div>
+            <div class="modal__body">
+                <p><strong>Это полезный список для ФФ.</strong> Здесь видно, кто из клиентов что планирует: статус ТЗ, маркетплейс, даты, решения FF.</p>
+                <p><strong>Когда это помогает:</strong></p>
+                <ul class="help-list">
+                    <li>Быстро понять загрузку: что на подходе, что в работе, что возвращено на доработку.</li>
+                    <li>Связаться с клиентом, если что-то «залипло» — подсказать шаги.</li>
+                </ul>
+                <p><strong>Если у клиента трудности с ТЗ:</strong></p>
+                <ul class="help-list">
+                    <li>Менеджер может помочь: объяснить, какие поля нужны (номер поставки, товары, EAN, КИЗ, распределение).</li>
+                    <li>Подсказать, где в ЛК «Создать ТЗ», как добавить строки и фото. При наличии ключа WB — использовать лупу «Найти» для автозаполнения.</li>
+                </ul>
+                <p><strong>Фильтры сверху</strong> — Поиск, Статус, Маркетплейс, Решение FF. Если список «разъехался», сузьте фильтры или ширину окна — формы адаптивные.</p>
+            </div>
+            <div class="modal__footer">
+                <button type="button" class="btn" data-admin-briefs-info-close>Понятно</button>
+            </div>
+        </div>
+    </div>
+
+    <footer>
+        <p>&copy; {{ g.tenant_org.name if g.tenant_org else 'Fulfillment Lite' }}</p>
+    </footer>
+</div>
+
+<style>
+    /* Floating "Инфо" button */
+    .info-help-btn { position: fixed; right: 16px; top: 16px; z-index: 1100; opacity: .9; }
+    .info-help-btn:hover { opacity: 1; }
+
+    .ff-admin-summary {
+        display: grid;
+        gap: 16px;
+        margin-bottom: 24px;
+    }
+    .ff-admin-summary__card {
+        background: var(--brand-white);
+        border-radius: 10px;
+        padding: 16px;
+        box-shadow: 0 2px 8px rgba(0, 0, 0, 0.08);
+    }
+    .ff-admin-summary__label {
+        color: var(--gray-dark);
+        font-size: 14px;
+    }
+    .ff-admin-summary__value {
+        font-size: 24px;
+        color: var(--brand-blue);
+    }
+    .ff-admin-summary__chips {
+        display: flex;
+        flex-wrap: wrap;
+        gap: 8px;
+        margin-top: 8px;
+    }
+    .ff-admin-chip {
+        display: inline-block;
+        padding: 6px 10px;
+        border-radius: 999px;
+        background: var(--gray-light);
+        font-size: 13px;
+    }
+    .ff-admin-filters {
+        background: var(--brand-white);
+        border-radius: 10px;
+        padding: 16px;
+        box-shadow: 0 2px 8px rgba(0, 0, 0, 0.08);
+        margin-bottom: 24px;
+    }
+    .ff-admin-filter-form {
+        display: grid;
+        gap: 16px;
+        grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
+        align-items: end;
+    }
+    .ff-admin-filter label {
+        display: block;
+        font-size: 13px;
+        color: var(--gray-dark);
+        margin-bottom: 6px;
+    }
+    .ff-admin-filter input,
+    .ff-admin-filter select {
+        width: 100%;
+        padding: 8px 10px;
+        border-radius: 6px;
+        border: 1px solid var(--gray-medium);
+        font-size: 14px;
+    }
+    .ff-admin-filter--actions {
+        display: flex;
+        gap: 10px;
+        flex-wrap: wrap; /* на узких экранах кнопки переносятся, не вылезают */
+        align-items: center;
+    }
+    .ff-admin-filter--actions .btn {
+        padding: 10px 16px; /* компактнее, чтобы влезало в колонку */
+    }
+    .ff-admin-title {
+        font-weight: 600;
+        margin-bottom: 4px;
+    }
+    .ff-admin-comment {
+        font-size: 13px;
+        color: var(--gray-dark);
+    }
+    .status-badge {
+        display: inline-block;
+        padding: 4px 8px;
+        border-radius: 12px;
+        font-size: 12px;
+        font-weight: 600;
+        text-transform: uppercase;
+        background: var(--gray-light);
+        color: var(--gray-dark);
+    }
+    .status-badge.status-pending,
+    .status-badge.status-draft,
+    .status-badge.status-submitted,
+    .status-badge.status-approved {
+        background: rgba(59, 130, 246, 0.12);
+        color: #1d4ed8;
+    }
+    .status-badge.status-in_progress,
+    .status-badge.status-processing {
+        background: rgba(59, 130, 246, 0.18);
+        color: #1d4ed8;
+    }
+    .status-badge.status-needs_revision,
+    .status-badge.status-return_goods {
+        background: #ef4444;
+        color: #ffffff;
+    }
+    .status-badge.status-cancelled {
+        background: rgba(248, 113, 113, 0.18);
+        color: #b91c1c;
+    }
+    .status-badge.status-completed,
+    .status-badge.status-done {
+        background: rgba(34, 197, 94, 0.18);
+        color: #15803d;
+    }
+    .pagination {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        margin-top: 20px;
+    }
+    .pagination-controls {
+        display: flex;
+        gap: 10px;
+    }
+
+    /* Minimal modal styles (local) */
+    .modal-overlay[hidden] { display: none; }
+    .modal-overlay { position: fixed; inset: 0; background: rgba(0,0,0,.4); display: flex; align-items: center; justify-content: center; z-index: 1200; }
+    .modal { background: #fff; width: 560px; max-width: 94vw; max-height: 85vh; border-radius: 10px; box-shadow: 0 10px 30px rgba(0,0,0,.2); display: flex; flex-direction: column; }
+    .modal__header { display:flex; align-items:center; justify-content: space-between; padding: 14px 18px; border-bottom: 1px solid var(--gray-light); }
+    .modal__body { padding: 16px 18px; overflow: auto; }
+    .modal__footer { display:flex; justify-content:flex-end; gap: 8px; padding: 12px 18px 18px; }
+    .help-list { margin: 8px 0 0; padding-left: 18px; }
+    .help-list li { margin: 6px 0; }
+</style>
+
+<script>
+(function(){
+    const openBtn = document.getElementById('admin-briefs-info-open');
+    const overlay = document.getElementById('admin-briefs-info-overlay');
+    if (openBtn && overlay) {
+        const open = () => overlay.removeAttribute('hidden');
+        const close = () => overlay.setAttribute('hidden', 'hidden');
+        openBtn.addEventListener('click', open);
+        overlay.addEventListener('click', (e) => { if (e.target === overlay || e.target.closest('[data-admin-briefs-info-close]')) close(); });
+        document.addEventListener('keydown', (e) => { if (e.key === 'Escape' && !overlay.hasAttribute('hidden')) close(); });
+    }
+})();
+</script>
+    <link rel="stylesheet" href="/static/css/cookie_consent.css">
+    <script src="/static/js/cookie_consent.js" defer></script>
+</body>
+</html>

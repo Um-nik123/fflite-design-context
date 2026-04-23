@@ -1,0 +1,1589 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+    <link rel="shortcut icon" href="/static/favicon.ico?v=v2" />
+    <link rel="apple-touch-icon" sizes="180x180" href="/static/apple-touch-icon.png?v=v2" />
+    <meta name="apple-mobile-web-app-title" content="FF_Lite" />
+    <link rel="manifest" href="/static/site.webmanifest?v=v2" />
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Личный кабинет - Full Filment</title>
+    <link rel="stylesheet" href="{{ url_for('static', filename='css/styles.css') }}">
+</head>
+<body>
+    <div class="container">
+        <header>
+            <div class="header-content">
+                <h1 class="cabinet-title">Вы вошли как селлер</h1>
+                <div class="user-menu">
+                    <div class="user-meta">
+                        {% if user.role == 'owner' %}
+                            <span class="user-owner">
+                                Владелец кабинета:
+                                {{ user.display_name or user.email }}
+                            </span>
+                            <span class="user-role">
+                                Вы вошли как владелец:
+                                {{ user.email }}
+                            </span>
+                        {% else %}
+                            {% if user.owner_display_name or user.owner_email %}
+                                <span class="user-owner">
+                                    Владелец кабинета:
+                                    {{ user.owner_display_name or user.owner_email }}
+                                </span>
+                            {% endif %}
+                            <span class="user-role">
+                                Вы вошли как менеджер:
+                                {{ user.email }}
+                            </span>
+                        {% endif %}
+                        {% if user.organization_id %}
+                        <span class="user-support-id" style="display:inline-flex;align-items:center;gap:4px;margin-left:8px;font-size:13px;color:#888;background:#f0f2f5;padding:2px 8px;border-radius:4px;">
+                            <code>seller:{{ user.organization_id }}</code>
+                            <button type="button" class="js-copy-btn" data-copy="seller:{{ user.organization_id }}" style="background:none;border:1px solid #ccc;border-radius:3px;padding:1px 5px;cursor:pointer;font-size:12px;line-height:1;" title="Копировать ID">&#9112;</button>
+                        </span>
+                        {% endif %}
+                    </div>
+                    <a href="{{ url_for('cabinet_support_access') }}" class="btn btn-secondary btn-small support-access-link">Доступ для поддержки</a>
+                    <a href="https://t.me/fulfillment_lite_bot" target="_blank" rel="noopener" class="btn btn-secondary btn-small">💬 Чат поддержки</a>
+                    <form method="POST" action="{{ url_for('auth_logout') }}" style="display: inline;">
+                        <input type="hidden" name="csrf_token" value="{{ generate_csrf_token() }}">
+                        <button type="submit" class="btn-logout">Выйти</button>
+                    </form>
+                </div>
+            </div>
+        </header>
+
+        <main class="cabinet-main">
+            <button type="button" id="info-help-open" class="btn btn-secondary btn-small info-help-btn" aria-haspopup="dialog" aria-controls="info-help-overlay" title="Подсказка">Инфо</button>
+            {% with messages = get_flashed_messages(with_categories=true) %}
+                {% if messages %}
+                    {% for category, message in messages %}
+                        {% if not category.startswith('ff_admin') %}
+                        <div class="alert alert-{{ category }}">{{ message }}</div>
+                        {% endif %}
+                    {% endfor %}
+                {% endif %}
+            {% endwith %}
+
+            {% if auth_via_support_link %}
+            <div class="alert alert-info" style="background:#e7f3ff; border-left:4px solid #007bff; margin-bottom:16px; padding:12px 16px; color:#1a1a1a;">
+                <strong>Временный вход по ссылке</strong> — вы зашли как помощник/менеджер. Некоторые действия ограничены.
+                {% if support_link_info %}
+                <div style="margin-top:8px; font-size:13px; color:#444;">
+                    {% if support_link_info.ttl %}<span style="margin-right:16px;">Срок: <strong>{{ support_link_info.ttl }}</strong></span>{% endif %}
+                    {% if support_link_info.expires_at %}<span style="margin-right:16px;">Доступ до: <strong>{{ support_link_info.expires_at }}</strong></span>{% endif %}
+                    {% if support_link_info.created_at %}<span>Создана: {{ support_link_info.created_at }}</span>{% endif %}
+                </div>
+                {% endif %}
+            </div>
+            {% endif %}
+
+            <div class="cabinet-actions">
+                <div class="action-card">
+                    <h3>📄 Прайс-лист</h3>
+                    <p>Посмотреть полный список услуг и цены</p>
+                    <a href="{{ url_for('client') }}" class="btn btn-secondary">Открыть прайс</a>
+                </div>
+
+                <div class="action-card">
+                    <h3>🚚 Заказы</h3>
+                    <p>Создание и отслеживание заказов на фулфилмент</p>
+                    <a href="{{ url_for('ff_briefs_list') }}" class="btn btn-primary">Перейти к заказам</a>
+                </div>
+
+                <div class="action-card">
+                    <h3>📦 Остатки</h3>
+                    <p>Просмотр остатков на складе и сроков хранения</p>
+                    <a href="{{ url_for('ff_storage_list') }}" class="btn btn-primary">Открыть остатки</a>
+                </div>
+
+                <div class="action-card">
+                    <h3>📑 Номенклатура</h3>
+                    <p>Загрузка и управление номенклатурой для маркетплейсов</p>
+                    <a href="{{ url_for('cabinet_nomenclature') }}" class="btn btn-primary">Открыть номенклатуру</a>
+                </div>
+
+                <div class="action-card">
+                    <h3>💰 Юнит-экономика доставки</h3>
+                    <p>Расчёт себестоимости доставки и прибыли по SKU для селлеров с собственными каналами продаж (свой сайт, магазин, соцсети). Не включает комиссии маркетплейсов.</p>
+                    <a href="{{ url_for('unit_economics') }}" class="btn btn-primary">Открыть юнит-экономику</a>
+                </div>
+
+                <div class="action-card">
+                    <h3>📂 Документы</h3>
+                    <p>Хранение и организация документов: накладные, акты, УПД</p>
+                    <a href="{{ url_for('seller_docs.cabinet_docs') }}" class="btn btn-primary">Открыть документы</a>
+                </div>
+
+                <div class="action-card">
+                    <h3>🎬 Генерация видео <span style="font-size:11px;color:#e67e22;font-weight:normal;">(экспериментально)</span></h3>
+                    <p>ИИ оживляет фото товара — превращает статичную карточку в короткое видео для маркетплейса или соцсетей. Для работы нужен отдельный API-ключ: купите самостоятельно или напишите в <a href="https://t.me/fulfillment_lite_bot" target="_blank" rel="noopener">чат поддержки</a>.</p>
+                    <a href="{{ url_for('cabinet_video') }}" class="btn btn-primary">Открыть</a>
+                </div>
+            </div>
+
+            <div class="cabinet-info">
+                <div class="section-header profile-header">
+                    <h3>Профиль</h3>
+                    <button type="button"
+                            id="profile-toggle-btn"
+                            class="btn btn-secondary btn-small"
+                            aria-expanded="false"
+                            aria-controls="profile-section">
+                        Показать профиль
+                    </button>
+                </div>
+
+                <div id="profile-section" class="profile-section__body" hidden>
+                    <div class="profile-form">
+                        <div class="form-group">
+                            <label for="display-name">Как к вам обращаться:</label>
+                            <input type="text" id="display-name" name="display_name"
+                                   value="{{ user.display_name }}"
+                                   placeholder="ИП Иванов, ООО Ромашка, Алексей..."
+                                   maxlength="255">
+                        </div>
+
+                        <div class="form-group">
+                            <label for="inn">ИНН (RU):</label>
+                            <div class="inn-input-group">
+                                <input type="text" id="inn" name="inn"
+                                       value="{{ user.inn }}"
+                                       placeholder="1234567890"
+                                       maxlength="12"
+                                       pattern="[0-9]*">
+                                <button type="button" id="fetch-inn-btn" class="btn btn-secondary btn-small">
+                                    Заполнить по ИНН (RU)
+                                </button>
+                            </div>
+                            <div id="inn-status" class="inn-status"></div>
+                        </div>
+
+                        <div class="form-group">
+                            <label for="wb-api-key">API ключ Wildberries</label>
+                            <textarea id="wb-api-key" name="wb_api_key" rows="3"
+                                      placeholder="Вставьте ключ доступа к API WB">{{ user.wb_api_key }}</textarea>
+                            <small class="form-hint">Очистите поле, если хотите отключить интеграцию. Ключ хранится целиком.</small>
+                        </div>
+
+                        <div class="form-group">
+                            <label for="ozon-api-key">API ключ Ozon</label>
+                            <textarea id="ozon-api-key" name="ozon_api_key" rows="3"
+                                      placeholder="Вставьте ключ доступа к API Ozon">{{ user.ozon_api_key }}</textarea>
+                            <small class="form-hint">Необязательно. Используйте только при интеграции с Ozon.</small>
+                        </div>
+
+                        <div class="form-actions">
+                            <button type="button" id="save-profile-btn" class="btn btn-primary">
+                                Сохранить профиль
+                            </button>
+                            <button type="button" id="mp-accounts-help-btn" class="btn btn-secondary btn-small">Справка по автозаполнению</button>
+                        </div>
+
+                        <div id="profile-status" class="profile-status"></div>
+                    </div>
+
+                    <div class="info-grid">
+                        <div class="info-item">
+                            <span class="info-label">Email:</span>
+                            <span class="info-value">{{ user.email }}</span>
+                        </div>
+                        <div class="info-item">
+                            <span class="info-label">Регистрация:</span>
+                            <span class="info-value">{{ user.created_at[:10] if user.created_at else 'Неизвестно' }}</span>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            {% if user.role == 'owner' %}
+            <div class="cabinet-info org-management">
+                <div class="section-header org-header">
+                    <h3>Компания</h3>
+                    <button type="button"
+                            id="org-toggle-btn"
+                            class="btn btn-secondary btn-small"
+                            aria-expanded="false"
+                            aria-controls="org-section">
+                        Показать компанию
+                    </button>
+                </div>
+
+                <div id="org-section" class="org-management__body" hidden>
+                    <div class="org-grid">
+                        <div class="org-card">
+                            <h4>Название компании</h4>
+                            <p class="org-hint">Это имя увидят ваши менеджеры и сотрудники. Оно также используется в документах, актах, уведомлениях Telegram и элементах интерфейса Фулфилмента. Техническое имя (создаётся автоматически при регистрации) остаётся внутри системы, но не отображается клиентам.</p>
+
+                            <div class="form-group">
+                                <label for="org-name">Название</label>
+                                <input type="text" id="org-name" name="org_name"
+                                       value="{{ user.organization_name }}"
+                                       maxlength="255">
+                            </div>
+
+                            <div class="form-actions">
+                                <button type="button" id="save-org-name" class="btn btn-primary btn-small">Сохранить название</button>
+                            </div>
+
+                            <div id="org-status" class="status-box" role="alert"></div>
+                        </div>
+
+                        <div class="org-card">
+                            <h4>Пригласить менеджера</h4>
+                            <p class="org-hint">Менеджеры видят все заказы вашей компании, но не управляют пользователями.</p>
+
+                            <form id="invite-email-form" class="invite-form">
+                                <div class="form-group">
+                                    <label for="invite-email">Email менеджера</label>
+                                    <input type="email" id="invite-email" name="email" placeholder="manager@example.com" required>
+                                </div>
+                                <div class="form-group">
+                                    <label for="invite-name">Имя / отображаемое имя</label>
+                                    <input type="text" id="invite-name" name="display_name" placeholder="Как обращаться" maxlength="255">
+                                </div>
+                                <div class="form-group">
+                                    <label for="invite-password">Временный пароль</label>
+                                    <input type="text" id="invite-password" name="password" placeholder="минимум 6 символов" minlength="6" required>
+                                </div>
+                                <div class="form-actions">
+                                    <button type="submit" class="btn btn-primary btn-small">Пригласить по email</button>
+                                </div>
+                            </form>
+
+                            <div class="divider-line"><span>или</span></div>
+
+                            <button type="button" id="generate-telegram-invite" class="btn btn-secondary btn-small">
+                                Сгенерировать ссылку для Telegram
+                            </button>
+
+                            <div id="telegram-invite-box" class="status-box"></div>
+                            <div id="invite-email-status" class="status-box"></div>
+                        </div>
+                    </div>
+
+                    <div class="managers-section">
+                        <div class="managers-header">
+                            <h4>Менеджеры компании</h4>
+                            <button type="button" id="refresh-managers" class="btn btn-secondary btn-small">Обновить список</button>
+                        </div>
+                        <p class="org-hint">Активные менеджеры получают доступ ко всем заказам вашей организации. При необходимости можно временно отключить аккаунт.</p>
+
+                        <div class="table-wrapper">
+                            <table class="managers-table">
+                                <thead>
+                                    <tr>
+                                        <th>Имя</th>
+                                        <th>Email</th>
+                                        <th>Статус</th>
+                                        <th>Создан</th>
+                                        <th>Действия</th>
+                                    </tr>
+                                </thead>
+                                <tbody id="managers-table-body">
+                                    <tr class="empty-row">
+                                        <td colspan="5">Менеджеры пока не добавлены.</td>
+                                    </tr>
+                                </tbody>
+                            </table>
+                        </div>
+                    </div>
+                </div>
+            </div>
+            {% endif %}
+
+        </main>
+
+        <footer>
+            <p>&copy; Fulfillment Lite</p>
+        </footer>
+    </div>
+
+    <!-- Инфо-модалка для этой страницы -->
+    <div class="modal-overlay" id="info-help-overlay" hidden>
+        <div class="modal" role="dialog" aria-modal="true" aria-labelledby="info-help-title">
+            <div class="modal__header">
+                <h4 id="info-help-title">Подсказка по личному кабинету</h4>
+                <button type="button" class="btn btn-link" data-info-close title="Закрыть">×</button>
+            </div>
+            <div class="modal__body">
+                <p><strong>Если вы здесь впервые — всё просто.</strong></p>
+                <p style="margin-bottom:8px;"><strong>Разделы кабинета:</strong></p>
+                <ul class="help-list">
+                    <li><strong>📄 Прайс-лист</strong> — тарифы и состав услуг фулфилмента.</li>
+                    <li><strong>🚚 Заказы</strong> — создание и ведение ТЗ (техзаданий) на поставку: описываете товары, отслеживаете статусы приёмки и упаковки.</li>
+                    <li><strong>📦 Остатки</strong> — что хранится на складе, сколько единиц и сколько дней товар находится на хранении. Условия хранения (сроки, тарифы) определяет ваш фулфилмент.</li>
+                    <li><strong>📑 Номенклатура</strong> — ваш каталог товаров. Можно загрузить из Excel или подтянуть с маркетплейса.</li>
+                    <li><strong>💰 Юнит-экономика доставки</strong> — калькулятор затрат на закупку и доставку по SKU. Для селлеров с собственными каналами продаж (свой сайт, магазин, соцсети). Не включает комиссии маркетплейсов.</li>
+                    <li><strong>📂 Документы</strong> — накладные, акты, УПД и другие файлы по вашим поставкам.</li>
+                    <li><strong>🎬 Генерация видео</strong> <em>(экспериментально)</em> — ИИ оживляет фото товара, превращая статичную карточку в короткое видео для маркетплейса или соцсетей. Для работы нужен отдельный API-ключ — купите самостоятельно или напишите в чат поддержки.</li>
+                </ul>
+                <p style="margin-top:10px;"><strong>С чего начать:</strong></p>
+                <ul class="help-list">
+                    <li>Нужно оформить поставку — зайдите в «Заказы» и создайте новое ТЗ.</li>
+                    <li>Хотите свериться с тарифами — откройте «Прайс-лист».</li>
+                    <li>Проверить, что лежит на складе — раздел «Остатки».</li>
+                </ul>
+                <p style="margin-top:10px;"><strong>Автозаполнение по WB (по желанию):</strong></p>
+                <ul class="help-list">
+                    <li>В разделе «Профиль» вставьте <strong>API-ключ Wildberries</strong> для вашего ИП/ООО.</li>
+                    <li>После этого в ТЗ появятся кнопка <strong>WB</strong> для выбора поставки и лупа <strong>«Найти»</strong> по артикулу — система сама подтянет название, бренд, фото и баркод.</li>
+                    <li>Меньше ручного ввода — меньше ошибок.</li>
+                </ul>
+                <p style="margin-top:10px;">Если что-то непонятно — не страшно. Нажимайте шаг за шагом, система подскажет дальше. Кнопка чат-поддержки — в шапке кабинета.</p>
+            </div>
+            <div class="modal__footer">
+                <button type="button" class="btn" data-info-close>Понятно</button>
+            </div>
+        </div>
+    </div>
+
+    <script>
+    (function() {
+        const openBtn = document.getElementById('info-help-open');
+        const overlay = document.getElementById('info-help-overlay');
+        if (openBtn && overlay) {
+            const open = () => overlay.removeAttribute('hidden');
+            const close = () => overlay.setAttribute('hidden', 'hidden');
+            openBtn.addEventListener('click', open);
+            overlay.addEventListener('click', (e) => {
+                if (e.target === overlay || e.target.closest('[data-info-close]')) close();
+            });
+            document.addEventListener('keydown', (e) => {
+                if (e.key === 'Escape' && !overlay.hasAttribute('hidden')) close();
+            });
+        }
+
+        const setupSectionToggle = ({ buttonId, sectionId, showLabel, hideLabel, defaultExpanded = false }) => {
+            const btn = document.getElementById(buttonId);
+            const section = document.getElementById(sectionId);
+            if (!btn || !section) return;
+
+            const setState = (expanded) => {
+                if (expanded) {
+                    section.removeAttribute('hidden');
+                } else {
+                    section.setAttribute('hidden', 'hidden');
+                }
+                btn.setAttribute('aria-expanded', expanded);
+                btn.textContent = expanded ? hideLabel : showLabel;
+            };
+
+            btn.addEventListener('click', () => {
+                const expanded = btn.getAttribute('aria-expanded') === 'true';
+                setState(!expanded);
+            });
+
+            setState(defaultExpanded);
+        };
+
+        setupSectionToggle({
+            buttonId: 'org-toggle-btn',
+            sectionId: 'org-section',
+            showLabel: 'Показать компанию',
+            hideLabel: 'Скрыть компанию',
+            defaultExpanded: false,
+        });
+
+        setupSectionToggle({
+            buttonId: 'profile-toggle-btn',
+            sectionId: 'profile-section',
+            showLabel: 'Показать профиль',
+            hideLabel: 'Скрыть профиль',
+            defaultExpanded: false,
+        });
+    })();
+    </script>
+
+    <style>
+        /* Заголовок кабинета — шрифт в 2 раза меньше */
+        .cabinet-title {
+            font-size: 1.25rem;
+        }
+
+        /* Все кнопки на странице кабинета — голубые */
+        .btn-secondary {
+            background: var(--brand-blue);
+            color: var(--brand-white);
+        }
+        .btn-secondary:hover {
+            background: #2d4373;
+            transform: translateY(-2px);
+            box-shadow: 0 5px 15px rgba(59, 89, 152, 0.3);
+        }
+
+        /* Small floating Info button */
+        .info-help-btn {
+            position: fixed;
+            right: 16px;
+            top: 16px;
+            z-index: 1100;
+            opacity: .9;
+        }
+        .info-help-btn:hover { opacity: 1; }
+
+        .cabinet-main {
+            padding: 20px 0;
+        }
+
+        .cabinet-actions {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(300px, 1fr));
+            gap: 20px;
+            margin: 30px 0;
+        }
+
+        .action-card {
+            background: var(--brand-white);
+            padding: 25px;
+            border-radius: 10px;
+            box-shadow: 0 2px 8px rgba(0, 0, 0, 0.1);
+            text-align: center;
+        }
+
+        .action-card h3 {
+            color: var(--brand-blue);
+            margin-bottom: 10px;
+            font-size: 1.2rem;
+        }
+
+        .action-card p {
+            color: var(--gray-dark);
+            margin-bottom: 20px;
+            line-height: 1.4;
+        }
+
+        .cabinet-info {
+            background: var(--brand-white);
+            padding: 18px;
+            border-radius: 10px;
+            box-shadow: 0 2px 8px rgba(0, 0, 0, 0.1);
+            margin: 30px 0;
+        }
+
+        .section-header {
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            gap: 12px;
+            margin-bottom: 15px;
+        }
+
+        .section-header h3 {
+            margin: 0;
+        }
+
+        .info-grid {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
+            gap: 15px;
+            margin-top: 15px;
+        }
+
+        .info-item {
+            display: flex;
+            justify-content: space-between;
+            padding: 10px;
+            background: var(--gray-light);
+            border-radius: 5px;
+        }
+
+        .info-label {
+            font-weight: 600;
+            color: var(--text-primary);
+        }
+
+        .info-value {
+            color: var(--gray-dark);
+        }
+
+        .user-menu {
+            display: flex;
+            align-items: center;
+            gap: 15px;
+        }
+
+        .user-email {
+            color: var(--brand-blue);
+            font-weight: 500;
+        }
+
+        .btn-logout {
+            background: var(--error);
+            color: white;
+            border: none;
+            padding: 8px 15px;
+            border-radius: 5px;
+            cursor: pointer;
+            font-size: 14px;
+            transition: background-color 0.3s;
+        }
+
+        .btn-logout:hover {
+            background: #c0392b;
+        }
+
+        .org-management {
+            margin-bottom: 30px;
+        }
+
+        .org-grid {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(280px, 1fr));
+            gap: 16px;
+            margin-bottom: 12px;
+        }
+
+        .org-card {
+            background: var(--gray-light);
+            padding: 14px;
+            border-radius: 8px;
+            border: 1px solid var(--gray-medium);
+        }
+
+        .org-card h4 {
+            margin-bottom: 10px;
+            color: var(--brand-blue);
+        }
+
+        .org-hint {
+            font-size: 13px;
+            color: var(--gray-dark);
+            margin-bottom: 15px;
+            line-height: 1.4;
+        }
+
+        .status-box {
+            margin-top: 12px;
+            padding: 10px 12px;
+            border-radius: 6px;
+            font-size: 13px;
+            display: none;
+        }
+
+        .status-box:not(:empty) {
+            display: block;
+        }
+
+        .status-box.success {
+            background: #d4edda;
+            color: #155724;
+            border: 1px solid #c3e6cb;
+        }
+
+        .status-box.error {
+            background: #f8d7da;
+            color: #721c24;
+            border: 1px solid #f5c6cb;
+        }
+
+        .status-box.loading {
+            background: #d1ecf1;
+            color: #0c5460;
+            border: 1px solid #bee5eb;
+        }
+
+        .divider-line {
+            margin: 18px 0;
+            text-align: center;
+            color: var(--gray-dark);
+            font-size: 13px;
+            position: relative;
+        }
+
+        .divider-line::before,
+        .divider-line::after {
+            content: "";
+            position: absolute;
+            top: 50%;
+            width: 40%;
+            height: 1px;
+            background: var(--gray-medium);
+        }
+
+        .divider-line::before {
+            left: 0;
+        }
+
+        .divider-line::after {
+            right: 0;
+        }
+
+        .divider-line span {
+            background: var(--brand-white);
+            padding: 0 10px;
+        }
+
+        .managers-section {
+            margin-top: 25px;
+        }
+
+        .managers-header {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            margin-bottom: 12px;
+        }
+
+        .table-wrapper {
+            overflow-x: auto;
+            border: 1px solid var(--gray-medium);
+            border-radius: 6px;
+        }
+
+        .managers-table {
+            width: 100%;
+            border-collapse: collapse;
+            min-width: 500px;
+        }
+
+        .managers-table th,
+        .managers-table td {
+            padding: 12px;
+            border-bottom: 1px solid var(--gray-medium);
+            text-align: left;
+            font-size: 14px;
+        }
+
+        .managers-table th {
+            background: var(--gray-light);
+            font-weight: 600;
+        }
+
+        .managers-table tr:last-child td {
+            border-bottom: none;
+        }
+
+        .managers-table .empty-row {
+            text-align: center;
+            font-style: italic;
+            color: var(--gray-dark);
+        }
+
+        .badge {
+            display: inline-block;
+            padding: 4px 10px;
+            border-radius: 999px;
+            font-size: 12px;
+            font-weight: 600;
+        }
+
+        .badge-success {
+            background: #d4edda;
+            color: #155724;
+        }
+
+        .badge-muted {
+            background: #ececec;
+            color: #555;
+        }
+
+        .btn-link {
+            background: none;
+            border: none;
+            color: var(--brand-blue);
+            cursor: pointer;
+            padding: 0;
+            font-size: 14px;
+            text-decoration: underline;
+        }
+
+        .btn-danger {
+            color: var(--error);
+        }
+
+        .btn-success {
+            color: #2f7a2f;
+        }
+
+        .actions-cell {
+            white-space: nowrap;
+        }
+
+        /* Profile form styles */
+        .profile-form {
+            margin-bottom: 25px;
+        }
+
+        .form-group {
+            margin-bottom: 20px;
+        }
+
+        .form-group label {
+            display: block;
+            margin-bottom: 5px;
+            font-weight: 600;
+            color: var(--text-primary);
+        }
+
+        .form-group input[type="text"],
+        .form-group textarea {
+            width: 100%;
+            padding: 10px;
+            border: 1px solid var(--gray-medium);
+            border-radius: 5px;
+            font-size: 14px;
+        }
+
+        .form-group textarea {
+            min-height: 96px;
+            resize: vertical;
+        }
+
+        .form-group input[type="text"]:focus,
+        .form-group textarea:focus {
+            outline: none;
+            border-color: var(--brand-blue);
+            box-shadow: 0 0 0 2px rgba(52, 152, 219, 0.2);
+        }
+
+        .form-hint {
+            display: block;
+            margin-top: 6px;
+            font-size: 12px;
+            color: var(--gray-dark);
+        }
+
+        .inn-input-group {
+            display: flex;
+            gap: 10px;
+            align-items: flex-start;
+        }
+
+        .inn-input-group input {
+            flex: 1;
+        }
+
+        .btn-small {
+            padding: 8px 12px;
+            font-size: 13px;
+        }
+
+        .inn-status {
+            margin-top: 8px;
+            padding: 8px;
+            border-radius: 4px;
+            font-size: 13px;
+        }
+
+        .inn-status.success {
+            background: #d4edda;
+            color: #155724;
+            border: 1px solid #c3e6cb;
+        }
+
+        .inn-status.error {
+            background: #f8d7da;
+            color: #721c24;
+            border: 1px solid #f5c6cb;
+        }
+
+        .inn-status.loading {
+            background: #d1ecf1;
+            color: #0c5460;
+            border: 1px solid #bee5eb;
+        }
+
+        .form-actions {
+            margin-top: 20px;
+        }
+
+        .profile-status {
+            margin-top: 15px;
+            padding: 12px;
+            border-radius: 5px;
+            font-size: 14px;
+            font-weight: 500;
+        }
+
+        .profile-status.success {
+            background: #d4edda;
+            color: #155724;
+            border: 1px solid #c3e6cb;
+        }
+
+        .profile-status.error {
+            background: #f8d7da;
+            color: #721c24;
+            border: 1px solid #f5c6cb;
+        }
+
+        /* Seller accounts */
+        .mp-accounts { margin-top: 32px; border-top: 1px solid var(--gray-light); padding-top: 24px; }
+        .mp-accounts__header { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
+        .mp-accounts__list { margin-top: 12px; display: grid; grid-template-columns: repeat(auto-fill, minmax(280px, 1fr)); gap: 12px; }
+        .mp-account-card { border: 1px solid var(--gray-light); border-radius: 8px; padding: 12px; background: #fff; }
+        .mp-account-card__title { font-weight: 600; margin-bottom: 4px; }
+        .mp-account-card__meta { color: var(--gray-dark); font-size: .9rem; margin-bottom: 8px; }
+        .mp-account-card__actions { display: flex; gap: 8px; }
+        .modal-overlay[hidden] { display: none; }
+        .modal-overlay { position: fixed; inset: 0; background: rgba(0,0,0,.4); display: flex; align-items: center; justify-content: center; z-index: 1000; }
+        .modal { background: #fff; width: 1040px; max-width: 92vw; border-radius: 10px; box-shadow: 0 10px 30px rgba(0,0,0,.2); }
+        .modal__header { display:flex; align-items:center; justify-content: space-between; padding: 14px 18px; border-bottom: 1px solid var(--gray-light); }
+        .modal__body { padding: 16px 18px; }
+        .modal__footer { display:flex; justify-content:flex-end; gap: 8px; padding: 12px 18px 18px; }
+        .form-row { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
+        .form-group--full { grid-column: 1 / -1; }
+
+        @media (max-width: 768px) {
+            .header-content {
+                flex-direction: column;
+                gap: 15px;
+                text-align: center;
+            }
+
+            .cabinet-actions {
+                grid-template-columns: 1fr;
+                gap: 15px;
+            }
+
+            .action-card {
+                padding: 20px;
+            }
+
+            .info-grid {
+                grid-template-columns: 1fr;
+            }
+
+            .info-item {
+                flex-direction: column;
+                gap: 5px;
+            }
+
+            .org-grid {
+                grid-template-columns: 1fr;
+            }
+
+            .inn-input-group {
+                flex-direction: column;
+            }
+
+            .inn-input-group button {
+                align-self: flex-start;
+            }
+
+            .managers-table {
+                min-width: unset;
+            }
+        }
+
+        @media (max-width: 480px) {
+            .managers-header {
+                flex-direction: column;
+                gap: 10px;
+                align-items: flex-start;
+            }
+        }
+    </style>
+
+    <script>
+        window.csrfToken = '{{ csrf_token }}';
+        document.addEventListener('DOMContentLoaded', () => {
+            const displayNameInput = document.getElementById('display-name');
+            const innInput = document.getElementById('inn');
+            const wbApiInput = document.getElementById('wb-api-key');
+            const ozonApiInput = document.getElementById('ozon-api-key');
+            const fetchInnBtn = document.getElementById('fetch-inn-btn');
+            const saveProfileBtn = document.getElementById('save-profile-btn');
+            const innStatus = document.getElementById('inn-status');
+            const profileStatus = document.getElementById('profile-status');
+            const csrfHeader = {'X-CSRF-Token': window.csrfToken};
+
+            const orgNameInput = document.getElementById('org-name');
+            const orgSaveBtn = document.getElementById('save-org-name');
+            const orgStatusBox = document.getElementById('org-status');
+
+            const inviteEmailForm = document.getElementById('invite-email-form');
+            const inviteEmailStatus = document.getElementById('invite-email-status');
+            const telegramButton = document.getElementById('generate-telegram-invite');
+            const telegramInviteBox = document.getElementById('telegram-invite-box');
+            const refreshManagersBtn = document.getElementById('refresh-managers');
+            const managersTableBody = document.getElementById('managers-table-body');
+
+            const confirmModal = document.getElementById('manager-confirm-modal');
+            const confirmText = document.getElementById('manager-confirm-text');
+            const confirmCancel = document.getElementById('manager-confirm-cancel');
+            const confirmApprove = document.getElementById('manager-confirm-approve');
+
+            let pendingManagerId = null;
+            let pendingManagerName = '';
+
+            const isOwner = Boolean(orgNameInput);
+
+            if (isOwner) {
+                loadManagers();
+                orgSaveBtn?.addEventListener('click', updateOrganizationName);
+                inviteEmailForm?.addEventListener('submit', inviteManagerEmail);
+                telegramButton?.addEventListener('click', generateTelegramInvite);
+                refreshManagersBtn?.addEventListener('click', () => {
+                    refreshManagersBtn.disabled = true;
+                    loadManagers().finally(() => {
+                        refreshManagersBtn.disabled = false;
+                    });
+                });
+
+                managersTableBody?.addEventListener('click', (event) => {
+                    const control = event.target.closest('[data-manager-action]');
+                    if (!control) {
+                        return;
+                    }
+
+                    const action = control.getAttribute('data-manager-action');
+                    const managerId = control.getAttribute('data-manager-id');
+                    const managerName = control.getAttribute('data-manager-name') || '';
+                    if (!managerId) {
+                        return;
+                    }
+
+                    if (action === 'disable') {
+                        pendingManagerId = managerId;
+                        pendingManagerName = managerName;
+                        showConfirmModal(managerName);
+                    } else if (action === 'enable') {
+                        toggleManager(managerId, true);
+                    }
+                });
+
+                confirmCancel?.addEventListener('click', hideConfirmModal);
+                confirmModal?.addEventListener('click', (event) => {
+                    if (event.target === confirmModal || event.target.classList.contains('modal-backdrop')) {
+                        hideConfirmModal();
+                    }
+                });
+
+                confirmApprove?.addEventListener('click', async () => {
+                    if (!pendingManagerId) {
+                        return;
+                    }
+                    await toggleManager(pendingManagerId, false);
+                    pendingManagerId = null;
+                    hideConfirmModal();
+                });
+            }
+
+            innInput.addEventListener('input', function() {
+                this.value = this.value.replace(/[^0-9]/g, '');
+            });
+
+            fetchInnBtn.addEventListener('click', async () => {
+                const inn = innInput.value.trim();
+
+                if (!inn) {
+                    showInnStatus('Введите ИНН', 'error');
+                    return;
+                }
+
+                if (inn.length !== 10 && inn.length !== 12) {
+                    showInnStatus('ИНН должен содержать 10 или 12 цифр', 'error');
+                    return;
+                }
+
+                fetchInnBtn.disabled = true;
+                fetchInnBtn.textContent = 'Загружаем...';
+                showInnStatus('Запрашиваем данные...', 'loading');
+
+                try {
+                    const response = await fetch('/api/profile/fetch-inn-ru', {
+                        method: 'POST',
+                        headers: {
+                            'Content-Type': 'application/json',
+                            ...csrfHeader
+                        },
+                        body: JSON.stringify({ inn }),
+                        credentials: 'same-origin'
+                    });
+                    const result = await response.json();
+
+                    if (response.ok && result.success) {
+                        displayNameInput.value = result.display_name;
+                        showInnStatus(`Найдено: ${result.display_name}`, 'success');
+                    } else {
+                        showInnStatus(result.error || 'Ошибка получения данных', 'error');
+                    }
+                } catch (error) {
+                    console.error('Fetch INN error:', error);
+                    showInnStatus('Ошибка соединения с сервером', 'error');
+                } finally {
+                    fetchInnBtn.disabled = false;
+                    fetchInnBtn.textContent = 'Заполнить по ИНН (RU)';
+                }
+            });
+
+            saveProfileBtn.addEventListener('click', async () => {
+                const displayName = displayNameInput.value.trim();
+                const inn = innInput.value.trim();
+                const wbApiKey = wbApiInput ? wbApiInput.value.trim() : '';
+                const ozonApiKey = ozonApiInput ? ozonApiInput.value.trim() : '';
+
+                if (inn && inn.length !== 10 && inn.length !== 12) {
+                    showInnStatus('ИНН должен содержать 10 или 12 цифр', 'error');
+                    return;
+                }
+
+                saveProfileBtn.disabled = true;
+                saveProfileBtn.textContent = 'Сохраняем...';
+
+                try {
+                    const response = await fetch('/api/profile/update', {
+                        method: 'POST',
+                        headers: {
+                            'Content-Type': 'application/json',
+                            ...csrfHeader
+                        },
+                        body: JSON.stringify({
+                            display_name: displayName,
+                            inn,
+                            wb_api_key: wbApiKey,
+                            ozon_api_key: ozonApiKey
+                        }),
+                        credentials: 'same-origin'
+                    });
+                    const result = await response.json();
+
+                    if (response.ok && result.success) {
+                        showProfileStatus('✅ ' + result.message, 'success');
+                        setTimeout(() => {
+                            profileStatus.textContent = '';
+                            profileStatus.className = 'profile-status';
+                        }, 4000);
+                    } else {
+                        showProfileStatus('❌ ' + (result.error || 'Ошибка сохранения'), 'error');
+                    }
+                } catch (error) {
+                    console.error('Save profile error:', error);
+                    showProfileStatus('❌ Ошибка соединения с сервером', 'error');
+                } finally {
+                    saveProfileBtn.disabled = false;
+                    saveProfileBtn.textContent = 'Сохранить профиль';
+                }
+            });
+
+            function showInnStatus(message, type) {
+                innStatus.textContent = message;
+                innStatus.className = `inn-status ${type}`;
+            }
+
+            function showProfileStatus(message, type) {
+                profileStatus.textContent = message;
+                profileStatus.className = `profile-status ${type}`;
+            }
+
+            async function updateOrganizationName() {
+                const name = orgNameInput.value.trim();
+                if (!name) {
+                    showOrgStatus('Введите название компании', 'error');
+                    return;
+                }
+
+                orgSaveBtn.disabled = true;
+                try {
+                    const response = await fetch('/org/settings', {
+                        method: 'POST',
+                        headers: {
+                            'Content-Type': 'application/json',
+                            ...csrfHeader
+                        },
+                        body: JSON.stringify({ name }),
+                        credentials: 'same-origin'
+                    });
+                    const result = await response.json();
+
+                    if (response.ok && result.success) {
+                        showOrgStatus('✅ Название обновлено', 'success');
+                    } else {
+                        showOrgStatus('❌ ' + (result.error || 'Не удалось сохранить название'), 'error');
+                    }
+                } catch (error) {
+                    console.error('Update org name error:', error);
+                    showOrgStatus('❌ Ошибка соединения с сервером', 'error');
+                } finally {
+                    orgSaveBtn.disabled = false;
+                }
+            }
+
+            async function inviteManagerEmail(event) {
+                event.preventDefault();
+                const formData = new FormData(inviteEmailForm);
+                const payload = Object.fromEntries(formData.entries());
+
+                if (!payload.email || !payload.password) {
+                    showInviteEmailStatus('Укажите email и пароль для менеджера', 'error');
+                    return;
+                }
+
+                inviteEmailForm.querySelector('button[type="submit"]').disabled = true;
+                try {
+                    const response = await fetch('/org/managers/invite', {
+                        method: 'POST',
+                        headers: {
+                            'Content-Type': 'application/json',
+                            ...csrfHeader
+                        },
+                        body: JSON.stringify({
+                            mode: 'email',
+                            email: payload.email.trim(),
+                            password: payload.password.trim(),
+                            display_name: payload.display_name?.trim() || null
+                        }),
+                        credentials: 'same-origin'
+                    });
+                    const result = await response.json();
+
+                    if (response.ok) {
+                        const statusLabel = result.status === 'updated' ? 'аккаунт обновлён' : 'менеджер приглашён';
+                        showInviteEmailStatus(`✅ ${statusLabel}`, 'success');
+                        inviteEmailForm.reset();
+                        await loadManagers();
+                    } else {
+                        const message = result.error === 'email_in_use'
+                            ? 'Email уже используется в другой компании'
+                            : result.error || 'Не удалось пригласить менеджера';
+                        showInviteEmailStatus('❌ ' + message, 'error');
+                    }
+                } catch (error) {
+                    console.error('Invite manager email error:', error);
+                    showInviteEmailStatus('❌ Ошибка соединения с сервером', 'error');
+                } finally {
+                    inviteEmailForm.querySelector('button[type="submit"]').disabled = false;
+                }
+            }
+
+            async function generateTelegramInvite() {
+                telegramButton.disabled = true;
+                telegramInviteBox.textContent = 'Генерируем ссылку...';
+                telegramInviteBox.className = 'status-box loading';
+
+                try {
+                    const response = await fetch('/org/managers/invite', {
+                        method: 'POST',
+                        headers: {
+                            'Content-Type': 'application/json',
+                            ...csrfHeader
+                        },
+                        body: JSON.stringify({ mode: 'telegram' }),
+                        credentials: 'same-origin'
+                    });
+                    const result = await response.json();
+
+                    if (response.ok && result.invite_link) {
+                        telegramInviteBox.className = 'status-box success';
+                        telegramInviteBox.innerHTML = `✅ Ссылка создана:<br><a href="${result.invite_link}" target="_blank" rel="noopener">${result.invite_link}</a><br><small>Действительна до ${new Date(result.expires_at).toLocaleString()}</small>`;
+                    } else {
+                        telegramInviteBox.className = 'status-box error';
+                        telegramInviteBox.textContent = '❌ ' + (result.error || 'Не удалось создать ссылку');
+                    }
+                } catch (error) {
+                    console.error('Generate telegram invite error:', error);
+                    telegramInviteBox.className = 'status-box error';
+                    telegramInviteBox.textContent = '❌ Ошибка соединения с сервером';
+                } finally {
+                    telegramButton.disabled = false;
+                }
+            }
+
+            async function loadManagers() {
+                try {
+                    const response = await fetch('/org/managers', { credentials: 'same-origin' });
+                    if (!response.ok) {
+                        throw new Error('Status ' + response.status);
+                    }
+                    const result = await response.json();
+                    renderManagers(result.managers || []);
+                } catch (error) {
+                    console.error('Load managers error:', error);
+                    renderManagers([], 'Не удалось получить список менеджеров');
+                }
+            }
+
+            async function toggleManager(managerId, enable) {
+                const url = enable ? '/org/managers/activate' : '/org/managers/remove';
+                const actionLabel = enable ? 'включить менеджера' : 'отключить менеджера';
+                try {
+                    const response = await fetch(url, {
+                        method: 'POST',
+                        headers: {
+                            'Content-Type': 'application/json',
+                            ...csrfHeader
+                        },
+                        body: JSON.stringify({ manager_id: Number(managerId) }),
+                        credentials: 'same-origin'
+                    });
+                    const result = await response.json();
+
+                    if (response.ok && result.success) {
+                        showOrgStatus(enable ? 'Менеджер снова активирован' : 'Менеджер отключён', 'success');
+                        await loadManagers();
+                    } else {
+                        showOrgStatus('❌ ' + (result.error || `Не удалось ${actionLabel}`), 'error');
+                    }
+                } catch (error) {
+                    console.error('Toggle manager error:', error);
+                    showOrgStatus('❌ Ошибка соединения с сервером', 'error');
+                }
+            }
+
+            function renderManagers(managers, errorMessage) {
+                if (!managersTableBody) {
+                    return;
+                }
+
+                managersTableBody.innerHTML = '';
+
+                if (errorMessage) {
+                    const row = document.createElement('tr');
+                    row.className = 'empty-row error';
+                    row.innerHTML = `<td colspan="5">${errorMessage}</td>`;
+                    managersTableBody.appendChild(row);
+                    return;
+                }
+
+                if (!managers.length) {
+                    const row = document.createElement('tr');
+                    row.className = 'empty-row';
+                    row.innerHTML = '<td colspan="5">Менеджеры пока не добавлены.</td>';
+                    managersTableBody.appendChild(row);
+                    return;
+                }
+
+                managers.forEach((manager) => {
+                    const name = manager.display_name || manager.email;
+                    const row = document.createElement('tr');
+                    row.innerHTML = `
+                        <td>${manager.display_name || '—'}</td>
+                        <td>${manager.email}</td>
+                        <td>
+                            <span class="badge ${manager.is_active ? 'badge-success' : 'badge-muted'}">
+                                ${manager.is_active ? 'Активен' : 'Отключён'}
+                            </span>
+                        </td>
+                        <td>${manager.created_at ? new Date(manager.created_at).toLocaleString() : '—'}</td>
+                        <td class="actions-cell">
+                            ${manager.is_active
+                                ? `<button type="button" class="btn btn-link btn-danger" data-manager-action="disable" data-manager-id="${manager.id}" data-manager-name="${name}">Отключить</button>`
+                                : `<button type="button" class="btn btn-link btn-success" data-manager-action="enable" data-manager-id="${manager.id}" data-manager-name="${name}">Включить</button>`
+                            }
+                        </td>`;
+                    managersTableBody.appendChild(row);
+                });
+            }
+
+            function showOrgStatus(message, type) {
+                if (!orgStatusBox) {
+                    return;
+                }
+                orgStatusBox.textContent = message;
+                orgStatusBox.className = `status-box ${type}`;
+            }
+
+            function showInviteEmailStatus(message, type) {
+                inviteEmailStatus.textContent = message;
+                inviteEmailStatus.className = `status-box ${type}`;
+            }
+
+            function showConfirmModal(name) {
+                if (!confirmModal) {
+                    toggleManager(pendingManagerId, false);
+                    pendingManagerId = null;
+                    return;
+                }
+                confirmText.textContent = name
+                    ? `Отключить менеджера «${name}»? Он потеряет доступ к заказам компании.`
+                    : 'Отключить менеджера и лишить его доступа к заказам?';
+                confirmModal.classList.remove('hidden');
+                document.body.classList.add('modal-open');
+                confirmApprove?.focus();
+            }
+
+            function hideConfirmModal() {
+                if (!confirmModal) {
+                    return;
+                }
+                confirmModal.classList.add('hidden');
+                document.body.classList.remove('modal-open');
+            }
+
+            // ===== Аккаунты продавца (ИП/ООО) =====
+            (function initSellerAccounts() {
+                const host = document.querySelector('.cabinet-info');
+                if (!host) return;
+                const section = document.createElement('section');
+                section.className = 'mp-accounts';
+                section.innerHTML = `
+                    <div class=\"mp-accounts__header\">
+                        <h3>Аккаунты продавца (ИП/ООО)</h3>
+                        <div>
+                            <button type=\"button\" class=\"btn btn-secondary btn-small\" data-mp=\"add\">Добавить</button>
+                            <button type=\"button\" class=\"btn btn-link btn-small\" data-mp=\"help\">Справка по автозаполнению</button>
+                        </div>
+                    </div>
+                    <div class=\"mp-accounts__list\" id=\"mp-accounts-list\"></div>
+                `;
+                host.appendChild(section);
+
+                const helpOverlay = document.createElement('div');
+                helpOverlay.className = 'modal-overlay';
+                helpOverlay.setAttribute('hidden', 'hidden');
+                helpOverlay.innerHTML = `
+                    <div class=\"modal\" role=\"dialog\" aria-modal=\"true\" aria-labelledby=\"mp-help-title\">
+                        <div class=\"modal__header\">
+                            <h4 id=\"mp-help-title\">Справка по автозаполнению форм</h4>
+                            <button type=\"button\" class=\"btn btn-link\" data-close>×</button>
+                        </div>
+                        <div class=\"modal__body\">
+                            <p>Чтобы автозаполнение ТЗ работало корректно, укажите:</p>
+                            <ul class=\"help-list\">
+                                <li>ИП/ООО — введите вручную или подтяните по ИНН.</li>
+                                <li>API ключ Wildberries с полными правами: доступ к поставкам (supplies) и к контенту (cards), лучше с правами на запись.</li>
+                                <li>API ключ Ozon (необязательно, если не используете Ozon).</li>
+                            </ul>
+                            <p>Если ключ WB без прав на контент, автозаполнение названий/брендов/страны будет недоступно — заполняйте вручную.</p>
+                        </div>
+                        <div class=\"modal__footer\">
+                            <button type=\"button\" class=\"btn\" data-close>Закрыть</button>
+                        </div>
+                    </div>`;
+                document.body.appendChild(helpOverlay);
+                document.getElementById('mp-accounts-help-btn')?.addEventListener('click', () => helpOverlay.removeAttribute('hidden'));
+                helpOverlay.addEventListener('click', (e) => { if (e.target === helpOverlay || e.target.closest('[data-close]')) helpOverlay.setAttribute('hidden', 'hidden'); });
+                section.querySelector('[data-mp="help"]').addEventListener('click', () => helpOverlay.removeAttribute('hidden'));
+
+                const editorOverlay = document.createElement('div');
+                editorOverlay.className = 'modal-overlay';
+                editorOverlay.setAttribute('hidden', 'hidden');
+                editorOverlay.innerHTML = `
+                    <div class=\"modal\" role=\"dialog\" aria-modal=\"true\" aria-labelledby=\"mp-edit-title\">
+                        <div class=\"modal__header\">
+                            <h4 id=\"mp-edit-title\">Аккаунт продавца</h4>
+                            <button type=\"button\" class=\"btn btn-link\" data-close>×</button>
+                        </div>
+                        <div class=\"modal__body\">
+                            <div class=\"form-row\">
+                                <div class=\"form-group\">
+                                    <label>ИНН</label>
+                                    <div class=\"inn-input-group\">
+                                        <input type=\"text\" id=\"acc-inn\" placeholder=\"1234567890\" maxlength=\"12\" pattern=\"[0-9]*\">
+                                        <button type=\"button\" id=\"acc-inn-fetch\" class=\"btn btn-secondary btn-small\">Заполнить по ИНН (RU)</button>
+                                    </div>
+                                </div>
+                                <div class=\"form-group\">
+                                    <label>ИП / ООО</label>
+                                    <input type=\"text\" id=\"acc-name\" placeholder=\"ИП Иванов / ООО Ромашка\" maxlength=\"255\">
+                                </div>
+                                <div class=\"form-group form-group--full\">
+                                    <label>API ключ Wildberries</label>
+                                    <textarea id=\"acc-wb\" rows=\"3\" placeholder=\"Вставьте ключ WB\"></textarea>
+                                </div>
+                                <div class=\"form-group form-group--full\">
+                                    <label>API ключ Ozon (необязательно)</label>
+                                    <textarea id=\"acc-ozon\" rows=\"3\" placeholder=\"Вставьте ключ Ozon\"></textarea>
+                                </div>
+                            </div>
+                            <div id=\"acc-status\" class=\"profile-status\"></div>
+                        </div>
+                        <div class=\"modal__footer\">
+                            <button type=\"button\" class=\"btn\" data-close>Отмена</button>
+                            <button type=\"button\" class=\"btn btn-primary\" data-save>Сохранить</button>
+                        </div>
+                    </div>`;
+                document.body.appendChild(editorOverlay);
+
+                const editor = {
+                    el: editorOverlay,
+                    id: null,
+                    fields: {
+                        inn: editorOverlay.querySelector('#acc-inn'),
+                        name: editorOverlay.querySelector('#acc-name'),
+                        wb: editorOverlay.querySelector('#acc-wb'),
+                        ozon: editorOverlay.querySelector('#acc-ozon'),
+                    },
+                    status: editorOverlay.querySelector('#acc-status'),
+                    open(data) {
+                        this.id = data?.id || null;
+                        this.fields.inn.value = data?.inn || '';
+                        this.fields.name.value = data?.display_name || '';
+                        this.fields.wb.value = data?.wb_api_key || '';
+                        this.fields.ozon.value = data?.ozon_api_key || '';
+                        this.status.textContent = '';
+                        this.el.removeAttribute('hidden');
+                    },
+                    close() { this.el.setAttribute('hidden', 'hidden'); }
+                };
+
+                function showAccountStatus(message, type) {
+                    if (!editor.status) return;
+                    editor.status.textContent = message || '';
+                    editor.status.className = type ? `profile-status ${type}` : 'profile-status';
+                }
+
+                async function fetchInnForAccount() {
+                    if (!editor.fields.inn) return;
+                    const inn = editor.fields.inn.value.trim();
+
+                    if (!inn) {
+                        showAccountStatus('Введите ИНН', 'error');
+                        return;
+                    }
+                    if (inn.length !== 10 && inn.length !== 12) {
+                        showAccountStatus('ИНН должен содержать 10 или 12 цифр', 'error');
+                        return;
+                    }
+
+                    const btn = editorOverlay.querySelector('#acc-inn-fetch');
+                    const originalText = btn ? btn.textContent : '';
+                    if (btn) {
+                        btn.disabled = true;
+                        btn.textContent = 'Загружаем...';
+                    }
+                    showAccountStatus('Запрашиваем данные по ИНН...', 'loading');
+
+                    try {
+                        const response = await fetch('/api/profile/fetch-inn-ru', {
+                            method: 'POST',
+                            headers: {
+                                'Content-Type': 'application/json',
+                                ...csrfHeader
+                            },
+                            body: JSON.stringify({ inn }),
+                            credentials: 'same-origin'
+                        });
+                        const result = await response.json();
+
+                        if (response.ok && result.success) {
+                            if (editor.fields.name && result.display_name) {
+                                editor.fields.name.value = result.display_name;
+                            }
+                            showAccountStatus(`Найдено: ${result.display_name}`, 'success');
+                        } else {
+                            showAccountStatus(result.error || 'Не удалось получить данные по ИНН', 'error');
+                        }
+                    } catch (error) {
+                        console.error('Fetch INN (seller account) error:', error);
+                        showAccountStatus('Ошибка соединения с сервером', 'error');
+                    } finally {
+                        if (btn) {
+                            btn.disabled = false;
+                            btn.textContent = originalText || 'Заполнить по ИНН (RU)';
+                        }
+                    }
+                }
+
+                function normalizeAccountErrorMessage(message) {
+                    const raw = (message || '').toString();
+                    if (!raw) {
+                        return 'Ошибка сохранения аккаунта.';
+                    }
+                    const hasCyrillic = /[\u0400-\u04FF]/.test(raw);
+                    if (hasCyrillic) {
+                        return raw;
+                    }
+                    console.error('Seller account save error:', raw);
+                    return 'Техническая ошибка при сохранении аккаунта. Сообщите, пожалуйста, в поддержку.';
+                }
+
+                editorOverlay.addEventListener('click', (e) => { if (e.target === editorOverlay || e.target.closest('[data-close]')) editor.close(); });
+                section.querySelector('[data-mp="add"]').addEventListener('click', () => editor.open(null));
+
+                if (editor.fields.inn) {
+                    editor.fields.inn.addEventListener('input', function() {
+                        this.value = this.value.replace(/[^0-9]/g, '');
+                    });
+                }
+                const accInnFetchBtn = editorOverlay.querySelector('#acc-inn-fetch');
+                if (accInnFetchBtn) {
+                    accInnFetchBtn.addEventListener('click', fetchInnForAccount);
+                }
+
+                async function loadAccounts() {
+                    const list = document.getElementById('mp-accounts-list');
+                    list.innerHTML = '<span class="ff-muted">Загрузка…</span>';
+                    try {
+                        const r = await fetch('/api/profile/accounts', { credentials: 'same-origin' });
+                        const data = await r.json();
+                        const accounts = Array.isArray(data.accounts) ? data.accounts : [];
+                        if (!accounts.length) { list.innerHTML = '<span class="ff-muted">Аккаунты не добавлены</span>'; return; }
+                        list.innerHTML = accounts.map(acc => `
+                            <div class=\"mp-account-card\" data-id=\"${acc.id}\">\n\
+                                <div class=\"mp-account-card__title\">${acc.display_name || 'Без названия'}</div>\n\
+                                <div class=\"mp-account-card__meta\">ИНН: ${acc.inn || '—'}</div>\n\
+                                <div class=\"mp-account-card__actions\">\n\
+                                    <button type=\"button\" class=\"btn btn-small\" data-edit>Редактировать</button>\n\
+                                    <button type=\"button\" class=\"btn btn-small btn-outline\" data-delete>Удалить</button>\n\
+                                </div>\n\
+                            </div>`).join('');
+                    } catch (e) { list.innerHTML = '<span class="ff-error">Ошибка загрузки</span>'; }
+                }
+
+                document.addEventListener('click', async (e) => {
+                    if (e.target.matches('.mp-account-card [data-edit]')) {
+                        const id = Number(e.target.closest('.mp-account-card').dataset.id);
+                        const r = await fetch('/api/profile/accounts');
+                        const data = await r.json();
+                        const acc = (data.accounts || []).find(a => a.id === id);
+                        if (acc) editor.open(acc);
+                    }
+                    if (e.target.matches('.mp-account-card [data-delete]')) {
+                        const card = e.target.closest('.mp-account-card');
+                        const id = Number(card.dataset.id);
+                        if (!confirm('Удалить аккаунт?')) return;
+                        const r = await fetch(`/api/profile/accounts/${id}`, { method: 'DELETE', headers: { 'X-CSRF-Token': window.csrfToken }, credentials: 'same-origin' });
+                        const data = await r.json();
+                        if (data.success) loadAccounts();
+                    }
+                });
+
+                editorOverlay.querySelector('[data-save]').addEventListener('click', async () => {
+                    const payload = {
+                        id: editor.id,
+                        inn: editor.fields.inn.value.trim(),
+                        display_name: editor.fields.name.value.trim(),
+                        wb_api_key: editor.fields.wb.value.trim(),
+                        ozon_api_key: editor.fields.ozon.value.trim(),
+                    };
+                    try {
+                        const r = await fetch('/api/profile/accounts', {
+                            method: 'POST',
+                            headers: { 'Content-Type': 'application/json', 'X-CSRF-Token': window.csrfToken },
+                            credentials: 'same-origin',
+                            body: JSON.stringify(payload),
+                        });
+                        const data = await r.json();
+                        if (!data.success) throw new Error(data.error || 'Ошибка');
+                        editor.close();
+                        loadAccounts();
+                    } catch (err) {
+                        const userMessage = normalizeAccountErrorMessage(err && err.message);
+                        editor.status.textContent = userMessage;
+                        editor.status.className = 'profile-status error';
+                    }
+                });
+
+                loadAccounts();
+            })();
+        });
+    </script>
+<script>
+document.addEventListener('click', function(e) {
+    var btn = e.target.closest('.js-copy-btn');
+    if (!btn) return;
+    var val = btn.getAttribute('data-copy');
+    if (!val) return;
+    try {
+        navigator.clipboard.writeText(val).then(function() {
+            btn.textContent = 'Скопировано';
+            setTimeout(function() { btn.innerHTML = '&#9112;'; }, 1200);
+        });
+    } catch(_) {
+        var t = document.createElement('textarea');
+        t.value = val; document.body.appendChild(t); t.select();
+        document.execCommand('copy'); document.body.removeChild(t);
+        btn.textContent = 'Скопировано';
+        setTimeout(function() { btn.innerHTML = '&#9112;'; }, 1200);
+    }
+});
+</script>
+    <link rel="stylesheet" href="/static/css/cookie_consent.css">
+    <script src="/static/js/cookie_consent.js" defer></script>
+</body>
+</html>

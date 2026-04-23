@@ -1,0 +1,77 @@
+.admin-nav-inline-wrap {
+    position: sticky;
+    top: 0;
+    z-index: 10;
+    margin-bottom: 18px;
+}
+
+.admin-nav-inline {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 10px;
+    padding: 10px 14px;
+    border-radius: 14px;
+    background: var(--brand-white, #ffffff);
+    box-shadow: 0 8px 20px rgba(15, 23, 42, 0.08);
+    border: 1px solid rgba(15, 23, 42, 0.08);
+}
+
+.admin-nav-inline__btn {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    padding: 8px 18px;
+    border-radius: 999px;
+    font-size: 14px;
+    font-weight: 600;
+    text-decoration: none;
+    color: var(--text-primary, #1f2937);
+    background: rgba(37, 99, 235, 0.08);
+    border: 1px solid transparent;
+    transition: background-color 0.2s ease, color 0.2s ease, box-shadow 0.2s ease;
+    white-space: nowrap;
+}
+
+.admin-nav-inline__btn:hover,
+.admin-nav-inline__btn:focus-visible {
+    background: rgba(37, 99, 235, 0.15);
+    color: var(--brand-blue, #2563eb);
+    box-shadow: 0 0 0 2px rgba(37, 99, 235, 0.18);
+    outline: none;
+}
+
+.admin-nav-inline__btn.is-disabled,
+.admin-nav-inline__btn.is-disabled:hover,
+.admin-nav-inline__btn.is-disabled:focus-visible {
+    background: rgba(148, 163, 184, 0.18);
+    color: rgba(71, 85, 105, 0.9);
+    border-color: rgba(148, 163, 184, 0.12);
+    box-shadow: none;
+    cursor: not-allowed;
+    pointer-events: none;
+}
+
+.admin-nav-inline__btn.is-active {
+    background: var(--brand-blue, #2563eb);
+    color: #ffffff;
+    box-shadow: 0 10px 18px rgba(37, 99, 235, 0.26);
+}
+
+.admin-nav-inline__btn.is-active:hover,
+.admin-nav-inline__btn.is-active:focus-visible {
+    background: var(--brand-blue, #2563eb);
+    color: #ffffff;
+    box-shadow: 0 8px 16px rgba(37, 99, 235, 0.3);
+}
+
+.admin-nav-inline__btn--logout {
+    background: rgba(220, 38, 38, 0.12);
+    color: #b91c1c;
+}
+
+.admin-nav-inline__btn--logout:hover,
+.admin-nav-inline__btn--logout:focus-visible {
+    background: rgba(220, 38, 38, 0.2);
+    color: #991b1b;
+    box-shadow: 0 0 0 2px rgba(220, 38, 38, 0.18);
+}

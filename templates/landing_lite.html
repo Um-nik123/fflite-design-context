@@ -1,0 +1,756 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+    <link rel="shortcut icon" href="/static/favicon.ico?v=v2" />
+    <link rel="apple-touch-icon" sizes="180x180" href="/static/apple-touch-icon.png?v=v2" />
+    <meta name="apple-mobile-web-app-title" content="FF_Lite" />
+    <link rel="manifest" href="/static/site.webmanifest?v=v2" />
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Fulfillment Lite — WMS система для фулфилмента и селлеров маркетплейсов</title>
+    <meta name="description" content="Fulfillment Lite — складская WMS-платформа для фулфилмент-операторов и селлеров Wildberries и Ozon. Контроль приёмки, адресное хранение, упаковка, сканирование и отгрузка в одной системе.">
+    <meta property="og:title" content="Fulfillment Lite — WMS система для фулфилмента и селлеров маркетплейсов">
+    <meta property="og:description" content="Складская WMS-платформа для фулфилмент-операторов и селлеров Wildberries и Ozon. Контроль приёмки, адресное хранение, упаковка, сканирование и отгрузка в одной системе.">
+    <meta property="og:type" content="website">
+    <meta property="og:url" content="https://fulfillment-lite.pro/">
+    <meta property="og:locale" content="ru_RU">
+    <link rel="canonical" href="https://fulfillment-lite.pro/">
+    <link rel="stylesheet" href="{{ url_for('static', filename='css/landing_lite.css') }}">
+</head>
+<body>
+    {% import 'partials/emoji.html' as emoji with context %}
+    <!-- Навигация -->
+    <nav class="nav" id="nav">
+        <div class="nav-container">
+            <a href="#hero" class="nav-logo">Fulfillment Lite</a>
+            <button class="nav-burger" id="navBurger" aria-label="Меню">
+                <span></span><span></span><span></span>
+            </button>
+            <ul class="nav-menu" id="navMenu">
+                <li><a href="#services">Функции</a></li>
+                <li><a href="/how-to-choose-wms">Как выбрать WMS</a></li>
+                <li><a href="/wms-comparison">Сравнение WMS</a></li>
+                <li><a href="/who-is-it-for">Кому подходит</a></li>
+                <li><a href="/how-it-works">Как это у нас</a></li>
+                <li><a href="/news">Новости рынка</a></li>
+                <li><a href="#about">О проекте</a></li>
+                <li><a href="/start">Демо</a></li>
+            </ul>
+        </div>
+    </nav>
+
+    <!-- Hero секция -->
+    <section class="hero" id="hero">
+        {% if landing_video_mode == 'static' %}
+        <img class="hero-poster" src="{{ url_for('static', filename='img/landing/hero_bg.jpg') }}" alt="">
+        {% else %}
+        <video
+            class="hero-video"
+            src="{{ url_for('static', filename='uploads/video/fulfillment_lite_hero.mp4') }}"
+            poster="{{ url_for('static', filename='uploads/video/fulfillment_lite_hero_poster.jpg') }}"
+            autoplay
+            muted
+            loop
+            playsinline
+            preload="metadata">
+        </video>
+        {% endif %}
+        <div class="hero-overlay"></div>
+        <div class="hero-content">
+            <h1>WMS для фулфилмента и селлеров маркетплейсов</h1>
+            <p class="hero-subtitle">
+                Складская WMS-система Fulfillment Lite: приёмка, адресное хранение,
+                упаковка, сканирование и отгрузка — без сложных внедрений.
+            </p>
+            <div class="hero-buttons">
+                <a href="/start" class="btn-primary">Начать</a>
+                <a href="https://t.me/fulfillment_lite_bot" class="btn-hero-outline" target="_blank" rel="noopener">Задать вопрос</a>
+            </div>
+            <div class="hero-markers">
+                <span class="hero-marker">Запуск за 1 день</span>
+                <span class="hero-marker">Работает на реальном складе</span>
+                <span class="hero-marker">WB и Ozon из коробки</span>
+            </div>
+        </div>
+    </section>
+
+    <!-- Что умеет Fulfillment Lite -->
+    <section class="services" id="services">
+        {% if landing_video_mode == 'static' %}
+        <!-- Статичный режим: постер вместо видео -->
+        <img class="services-bg-poster" src="{{ url_for('static', filename='uploads/video/fulfillment_lite_services_bg_poster.jpg') }}" alt="">
+        {% else %}
+        <!-- Видео-фон (Sora: коробка с крыльями) -->
+        <video class="services-bg-video" loop muted playsinline preload="metadata"
+               poster="{{ url_for('static', filename='uploads/video/fulfillment_lite_services_bg_poster.jpg') }}">
+            <source src="{{ url_for('static', filename='uploads/video/fulfillment_lite_services_bg.mp4') }}" type="video/mp4">
+        </video>
+        {% endif %}
+        <!-- Полупрозрачный overlay для читаемости текста -->
+        <div class="services-overlay"></div>
+
+        <div class="services-content">
+        <div class="container">
+            <h2 class="section-title">Что умеет Fulfillment Lite</h2>
+            <p class="section-subtitle">Лёгкая WMS для маркетплейсов без громоздких настроек и лишних таблиц.</p>
+
+            <h3 class="services-group-title">Для селлера</h3>
+            <div class="services-grid">
+                <div class="service-card" data-card="profile" data-emoji="locked">
+                    <a class="service-card-more" href="{{ url_for('fulfillment_lite_seller_cabinet_skin') }}">Подробнее →</a>
+                    <div class="service-card-emoji"></div>
+                    <h3 class="service-card-title">Личный кабинет</h3>
+                    <p>Регистрация по email, профиль с ИНН и автозаполнением по DaData. Прайс-лист услуг и быстрый доступ к заказам.</p>
+                    <div class="card-shine"></div>
+                </div>
+                <div class="service-card" data-card="orders" data-emoji="orders">
+                    <a class="service-card-more" href="{{ url_for('fulfillment_lite_requests_skin') }}">Подробнее →</a>
+                    <div class="service-card-emoji"></div>
+                    <h3 class="service-card-title">Заявки и поставки</h3>
+                    <p>Создание заявок на поставку с валидацией полей. Выбор маркетплейса, номер поставки, дата отгрузки — всё в одной форме.</p>
+                    <div class="card-shine"></div>
+                </div>
+                <div class="service-card" data-card="nomenclature" data-emoji="nomenclature">
+                    <a class="service-card-more" href="{{ url_for('fulfillment_lite_nomenclature_skin') }}">Подробнее →</a>
+                    <div class="service-card-emoji"></div>
+                    <h3 class="service-card-title">Номенклатура WB/Ozon</h3>
+                    <p>Загрузка номенклатуры из Excel. Отдельные вкладки для WB и Ozon с фильтрами, фото и массовыми действиями.</p>
+                    <div class="card-shine"></div>
+                </div>
+                <div class="service-card" data-card="stock" data-emoji="stock">
+                    <a class="service-card-more" href="{{ url_for('fulfillment_lite_storage') }}">Подробнее →</a>
+                    <div class="service-card-emoji"></div>
+                    <h3 class="service-card-title">Остатки на складе</h3>
+                    <p>Просмотр фактических остатков: принято, упаковано, доступно, брак и фото брака. Поиск по SKU/EAN, фильтр по поставке.</p>
+                    <div class="card-shine"></div>
+                </div>
+                <div class="service-card" data-card="docs" data-emoji="docs">
+                    <a class="service-card-more" href="{{ url_for('fulfillment_lite_documents') }}">Подробнее →</a>
+                    <div class="service-card-emoji"></div>
+                    <h3 class="service-card-title">Акты и документы</h3>
+                    <p>Формирование актов приёма-передачи прямо из заявки. Печать документов с реквизитами сторон.</p>
+                    <div class="card-shine"></div>
+                </div>
+                <div class="service-card" data-card="hints" data-emoji="validate">
+                    <a class="service-card-more" href="{{ url_for('fulfillment_lite_hints') }}">Подробнее →</a>
+                    <div class="service-card-emoji"></div>
+                    <h3 class="service-card-title">Подсказки и валидация</h3>
+                    <p>Автоподсказки при заполнении, проверка SKU/EAN/количества. Визуальная подсветка ошибок до отправки заявки.</p>
+                    <div class="card-shine"></div>
+                </div>
+            </div>
+
+            <h3 class="services-group-title">Для фулфилмента</h3>
+            <div class="services-grid">
+                <div class="service-card" data-card="delivery" data-emoji="delivery">
+                    <a class="service-card-more" href="{{ url_for('fulfillment_lite_acceptance_skin') }}">Подробнее →</a>
+                    <div class="service-card-emoji"></div>
+                    <h3 class="service-card-title">Приёмка поставок</h3>
+                    <p>Список поставок с фильтрами по статусу. Агрегатная приёмка, закрытие приёмки и переход к упаковке.</p>
+                    <div class="card-shine"></div>
+                </div>
+                <div class="service-card" data-card="packing" data-emoji="packing">
+                    <span class="service-card-more service-card-more--soon">Подробнее — скоро</span>
+                    <div class="service-card-emoji"></div>
+                    <h3 class="service-card-title">Упаковка и сканирование</h3>
+                    <p>Панель сканера для EAN/КИЗ/QR. Создание коробов, импорт из WB, метрики сканов и позиций в реальном времени.</p>
+                    <div class="card-shine"></div>
+                </div>
+                <div class="service-card" data-card="shopping" data-emoji="shopping">
+                    <span class="service-card-more service-card-more--soon">Подробнее — скоро</span>
+                    <div class="service-card-emoji"></div>
+                    <h3 class="service-card-title">Заказы покупателей</h3>
+                    <p>Документный слой заказов: создание, привязка к приёмке, статусы и фильтры. Связка с клиентами и счетами.</p>
+                    <div class="card-shine"></div>
+                </div>
+                <div class="service-card" data-card="storage" data-emoji="storage">
+                    <a class="service-card-more" href="{{ url_for('fulfillment_lite_storage') }}">Подробнее →</a>
+                    <div class="service-card-emoji"></div>
+                    <h3 class="service-card-title">Остатки и хранение</h3>
+                    <p>Фактические остатки по приёмке/упаковке/браку, фиксация фото брака и выгрузка фото по поставке. Отправка на платное хранение, фильтр по организации и поставке.</p>
+                    <div class="card-shine"></div>
+                </div>
+                <div class="service-card" data-card="billing" data-emoji="billing">
+                    <span class="service-card-more service-card-more--soon">Подробнее — скоро</span>
+                    <div class="service-card-emoji"></div>
+                    <h3 class="service-card-title">Счета и прайс</h3>
+                    <p>Управление прайс-листом услуг. Создание счетов, статусы оплаты, печать документов с реквизитами.</p>
+                    <div class="card-shine"></div>
+                </div>
+                <div class="service-card" data-card="team" data-emoji="team">
+                    <span class="service-card-more service-card-more--soon">Подробнее — скоро</span>
+                    <div class="service-card-emoji"></div>
+                    <h3 class="service-card-title">Клиенты и команда</h3>
+                    <p>Поиск и управление клиентами. Штат сотрудников с ролями, приглашение через мессенджер, настройка прав доступа.</p>
+                    <div class="card-shine"></div>
+                </div>
+            </div>
+
+            <!-- Забор товара — витрина -->
+            <div class="pickup-showcase">
+                <h3 class="services-group-title">Забор товара</h3>
+                <p class="pickup-showcase-desc">
+                    Менеджер создаёт задание на забор и отправляет водителю временную ссылку.
+                    Водитель видит адрес, ориентир места, параметры груза — и&nbsp;прямо с&nbsp;телефона
+                    отмечает статус, вносит расходы (карго, погрузка, въезд, ожидание) и&nbsp;загружает фото.
+                    После завершения ссылка автоматически блокируется.
+                </p>
+                <div class="pickup-showcase-strip">
+                    <figure class="pickup-showcase-item">
+                        <img src="{{ url_for('static', filename='img/mockups/mockup-pickup-overview.jpg') }}" alt="Ориентир места забора" loading="lazy">
+                        <figcaption>Ориентир и&nbsp;информация по&nbsp;поставке</figcaption>
+                    </figure>
+                    <figure class="pickup-showcase-item">
+                        <img src="{{ url_for('static', filename='img/mockups/mockup-pickup-info-costs.jpg') }}" alt="Параметры груза и расходы" loading="lazy">
+                        <figcaption>Груз, статус и&nbsp;расходы</figcaption>
+                    </figure>
+                    <figure class="pickup-showcase-item">
+                        <img src="{{ url_for('static', filename='img/mockups/mockup-photo-location-weight.jpg') }}" alt="Фото места и весов" loading="lazy">
+                        <figcaption>Фото места забора и&nbsp;весов</figcaption>
+                    </figure>
+                    <figure class="pickup-showcase-item">
+                        <img src="{{ url_for('static', filename='img/mockups/mockup-photo-before-after.jpg') }}" alt="Фото до и после погрузки" loading="lazy">
+                        <figcaption>До и&nbsp;после погрузки</figcaption>
+                    </figure>
+                    <figure class="pickup-showcase-item">
+                        <img src="{{ url_for('static', filename='img/mockups/mockup-damages-documents.jpg') }}" alt="Повреждения и доверенность" loading="lazy">
+                        <figcaption>Повреждения и&nbsp;доверенность</figcaption>
+                    </figure>
+                </div>
+            </div>
+
+        </div>
+        </div><!-- /.services-content -->
+    </section>
+
+    <!-- Тарифы -->
+    <section class="fl-pricing-section" id="pricing">
+        <div class="container">
+            <h2 class="section-title">Тарифы</h2>
+            <p class="section-subtitle">Три формата работы: пробный доступ, подписка с небольшими доработками и подписка с глубокой кастомизацией.</p>
+
+            <!-- Основные тарифы -->
+            <div class="fl-pricing-grid">
+                <!-- Пробный период -->
+                <div class="fl-pricing-card" data-emoji="gift">
+                    <div class="fl-pricing-card-emoji"></div>
+                    <h3 class="fl-pricing-card-title">Пробный период</h3>
+                    <p class="fl-pricing-card-subtitle">Пробный доступ к системе, чтобы посмотреть интерфейс, логику работы и понять, подходит ли вам такой формат.</p>
+                    <ul class="fl-pricing-params">
+                        <li><span class="param-label">Срок</span><span class="param-value">7 дней</span></li>
+                        <li><span class="param-label">Формат</span><span class="param-value">1 селлер</span></li>
+                        <li><span class="param-label">Развёртывание</span><span class="param-value">Отдельно под клиента</span></li>
+                        <li><span class="param-label">Домен</span><span class="param-value">Свой или бесплатный</span></li>
+                    </ul>
+                    <div class="fl-pricing-price">
+                        <span class="fl-price-value">Бесплатно</span>
+                    </div>
+                    <a href="/start" class="fl-pricing-btn">Запросить доступ / Попробовать</a>
+                </div>
+
+                <!-- Подписка -->
+                <div class="fl-pricing-card fl-pricing-card--featured" data-emoji="warehouse">
+                    <div class="fl-pricing-card-emoji"></div>
+                    <h3 class="fl-pricing-card-title">Подписка</h3>
+                    <p class="fl-pricing-card-subtitle">Подходит, если вам в целом подходит текущий функционал, но требуется небольшая адаптация под ваши процессы.</p>
+                    <ul class="fl-pricing-params">
+                        <li><span class="param-label">Экземпляр</span><span class="param-value">Отдельно под ваш склад</span></li>
+                        <li><span class="param-label">Домен</span><span class="param-value">Свой или бесплатный</span></li>
+                        <li><span class="param-label">Поддержка</span><span class="param-value">Обновления и помощь</span></li>
+                        <li><span class="param-label">Доработки</span><span class="param-value">Небольшие, по согласованию</span></li>
+                        <li><span class="param-label">Важно</span><span class="param-value">Объём обсуждается заранее</span></li>
+                        <li><span class="param-label">Границы</span><span class="param-value">Не бесконечный и не «по настроению»</span></li>
+                        <li><span class="param-label">Если нужно больше</span><span class="param-value">Отдельный формат</span></li>
+                        <li><span class="param-label">Оплата</span><span class="param-value">Помесячно или предоплата</span></li>
+                        <li><span class="param-label">Приоритет</span><span class="param-value">При предоплате на несколько месяцев</span></li>
+                    </ul>
+                    <div class="fl-pricing-price">
+                        <span class="fl-price-value">50 000 ₽</span>
+                        <span class="fl-price-period">/ месяц</span>
+                    </div>
+                    <a href="/start" class="fl-pricing-btn fl-pricing-btn--primary">Обсудить тариф</a>
+                </div>
+
+                <!-- Подписка + кастомизация -->
+                <div class="fl-pricing-card" data-emoji="delivery">
+                    <div class="fl-pricing-card-emoji"></div>
+                    <h3 class="fl-pricing-card-title">Подписка + кастомизация</h3>
+                    <p class="fl-pricing-card-subtitle">Для фулфилментов и складов, которым требуется более глубокая адаптация системы под реальные процессы.</p>
+                    <ul class="fl-pricing-params">
+                        <li><span class="param-label">Состав</span><span class="param-value">Всё из тарифа «Подписка»</span></li>
+                        <li><span class="param-label">Доработки</span><span class="param-value">Более масштабные</span></li>
+                        <li><span class="param-label">Требования</span><span class="param-value">Персональное обсуждение</span></li>
+                        <li><span class="param-label">Поддержка</span><span class="param-value">Приоритетная</span></li>
+                        <li><span class="param-label">Условие</span><span class="param-value">Только при долгосрочном сотрудничестве</span></li>
+                        <li><span class="param-label">Границы</span><span class="param-value">Формат, объём и границы заранее</span></li>
+                    </ul>
+                    <div class="fl-pricing-price">
+                        <span class="fl-price-value">100 000 ₽</span>
+                        <span class="fl-price-period">/ месяц</span>
+                    </div>
+                    <a href="/start" class="fl-pricing-btn">Обсудить кастомизацию</a>
+                </div>
+            </div>
+
+            <p class="section-subtitle">
+                Это не универсальная WMS «для всех».<br>
+                Мы работаем с теми, кто понимает цену ошибок и хочет порядок в операционных процессах.<br>
+                Если вам комфортно работать в Excel или Google Таблицах — это нормально.<br>
+                Перенос данных и помощь с переходом обсуждаются отдельно.
+            </p>
+        </div>
+    </section>
+
+    <!-- О нас -->
+    <section class="about" id="about">
+        <div class="container">
+            <h2 class="section-title">О проекте</h2>
+            <div class="about-content">
+                <p>
+                    <strong>Fulfillment Lite</strong> — это складская система управления складом, разработанная
+                    не по презентациям, а по реальной работе фулфилмента.
+                </p>
+                <p>
+                    Платформа автоматизации склада уже используется действующим фулфилментом и закрывает полный цикл:
+                    заявка &rarr; приёмка &rarr; хранение &rarr; упаковка &rarr; отгрузка.
+                </p>
+                <p>
+                    Мы сознательно убрали всё лишнее и оставили только то,
+                    что действительно ускоряет работу склада.
+                </p>
+
+                <h3 class="about-subtitle">Что уже реализовано</h3>
+                <ul class="about-list">
+                    <li>Адресное хранение</li>
+                    <li>Полный контроль приёмки и отгрузки</li>
+                    <li>Настраиваемые звуковые события и контроль сканирования</li>
+                    <li>Совмещённая этикетка (ШК + ЧЗ)</li>
+                    <li>Гибкая логика обработки заявок</li>
+                    <li>Отбраковка с фотофиксацией и раздельная логика хранения</li>
+                    <li>Поддержка работы с API и Excel</li>
+                    <li>Ролевая модель доступа</li>
+                    <li>Мульти-фулфилмент архитектура</li>
+                </ul>
+                <p class="about-accent">Это не демо-функции — это рабочие механизмы.</p>
+
+                <h3 class="about-subtitle">Развитие по запросу партнёров</h3>
+                <p>
+                    Проект находится в активном развитии.
+                    Мы внедряем новые модули только тогда, когда они действительно нужны партнёрам
+                    и не усложняют систему.
+                </p>
+                <p class="about-label">Планируемые направления развития:</p>
+                <ul class="about-list about-list--future">
+                    <li>Учёт рабочего времени сотрудников склада</li>
+                    <li>Нормирование операций и расчёт производительности</li>
+                    <li>Глубокая аналитика по операциям</li>
+                    <li>AI-подсказки и автоматические отчёты</li>
+                    <li>Расширяемые модули контроля качества</li>
+                    <li>Дополнительные интеграционные контуры</li>
+                </ul>
+                <p>
+                    Каждый модуль может подключаться отдельно.
+                    Если функционал не нужен — он не мешает работе.
+                </p>
+                <p>
+                    Вы собираете рабочую среду под себя,
+                    а не под абстрактный «корпоративный стандарт».
+                </p>
+
+                <h3 class="about-subtitle">Наша позиция</h3>
+                <p>Мы не фулфилмент. Мы не работаем с вашими селлерами. Мы создаём инструмент.</p>
+                <p class="about-motto">
+                    Склад — это процесс.<br>
+                    WMS — это алгоритм.<br>
+                    <strong>Мы делаем алгоритм понятным.</strong>
+                </p>
+            </div>
+        </div>
+    </section>
+
+    <!-- Футер -->
+    <footer class="footer">
+        <div class="container">
+            <div class="footer-content">
+                <p>&copy; Fulfillment Lite</p>
+                <div class="footer-links">
+                    <a href="/news">Новости рынка</a>
+                    <a href="/changelog">Обновления</a>
+                    <a href="/oferta">Публичная оферта</a>
+                    <a href="/start">Войти в систему</a>
+                </div>
+                <div class="footer-socials" aria-label="Наши каналы">
+                    <a href="https://t.me/fflite_ru"
+                       target="_blank" rel="noopener noreferrer"
+                       title="Telegram: @fflite_ru"
+                       aria-label="Читать в Telegram">
+                        <svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path fill="currentColor" d="M11.944 0A12 12 0 0 0 0 12a12 12 0 0 0 12 12 12 12 0 0 0 12-12A12 12 0 0 0 12 0a12 12 0 0 0-.056 0zm4.962 7.224c.1-.002.321.023.465.14a.506.506 0 0 1 .171.325c.016.093.036.306.02.472-.18 1.898-.962 6.502-1.36 8.627-.168.9-.499 1.201-.82 1.23-.696.065-1.225-.46-1.9-.902-1.056-.693-1.653-1.124-2.678-1.8-1.185-.78-.417-1.21.258-1.91.177-.184 3.247-2.977 3.307-3.23.007-.032.014-.15-.056-.212s-.174-.041-.249-.024c-.106.024-1.793 1.14-5.061 3.345-.48.33-.913.49-1.302.48-.428-.008-1.252-.241-1.865-.44-.752-.245-1.349-.374-1.297-.789.027-.216.325-.437.893-.663 3.498-1.524 5.83-2.529 6.998-3.014 3.332-1.386 4.025-1.627 4.476-1.635z"/></svg>
+                        <span class="footer-socials__label">Telegram</span>
+                    </a>
+                    <a href="https://vk.com/club237841050"
+                       target="_blank" rel="noopener noreferrer"
+                       title="VK: Fulfillment Lite"
+                       aria-label="Читать во ВКонтакте">
+                        <svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path fill="currentColor" d="M15.684 0H8.316C1.592 0 0 1.592 0 8.316v7.368C0 22.408 1.592 24 8.316 24h7.368C22.408 24 24 22.408 24 15.684V8.316C24 1.592 22.408 0 15.684 0zm3.692 17.123h-1.744c-.66 0-.862-.525-2.049-1.714-1.033-1-1.49-1.135-1.745-1.135-.356 0-.458.102-.458.593v1.575c0 .424-.135.678-1.253.678-1.846 0-3.896-1.118-5.335-3.202C4.624 10.857 4.03 8.57 4.03 8.096c0-.254.102-.491.593-.491h1.744c.44 0 .61.203.78.677.847 2.446 2.277 4.58 2.852 4.58.22 0 .322-.1.322-.66V9.637c-.068-1.186-.695-1.287-.695-1.71 0-.204.17-.407.44-.407h2.74c.374 0 .508.204.508.643v3.473c0 .373.17.508.271.508.22 0 .407-.135.813-.542 1.254-1.406 2.151-3.574 2.151-3.574.119-.254.322-.491.763-.491h1.744c.525 0 .644.27.525.643-.22 1.017-2.354 4.032-2.354 4.032-.186.305-.254.44 0 .78.186.254.796.779 1.203 1.253.745.847 1.32 1.558 1.473 2.05.17.49-.085.745-.576.745z"/></svg>
+                        <span class="footer-socials__label">ВКонтакте</span>
+                    </a>
+                    <a href="https://dzen.ru/id/69e5f66c69635f2caa4cf5fa"
+                       target="_blank" rel="noopener noreferrer"
+                       title="Дзен: Fulfillment Lite"
+                       aria-label="Читать на Дзене">
+                        <svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path fill="currentColor" d="M0 12c0 2.67.87 4.52 2.67 6.55 0 0 0 2.79 0 5.45 2.67 0 5.45 0 5.45 0 2.04 1.81 3.88 2.67 6.55 2.67s4.52-.87 6.55-2.67c0 0 2.79 0 5.45 0 0-2.67 0-5.45 0-5.45 1.81-2.04 2.67-3.88 2.67-6.55s-.87-4.52-2.67-6.55c0 0 0-2.79 0-5.45-2.67 0-5.45 0-5.45 0C16.52.87 14.67 0 12 0S7.48.87 5.45 2.67c0 0-2.79 0-5.45 0 0 2.67 0 5.45 0 5.45C.87 7.48 0 9.33 0 12z"/></svg>
+                        <span class="footer-socials__label">Дзен</span>
+                    </a>
+                </div>
+            </div>
+        </div>
+    </footer>
+
+    <button
+        type="button"
+        id="returnToLastPlaceBtn"
+        class="return-last-place-btn"
+        aria-label="Вернуться к последнему месту на странице">
+        Вернуться к последнему месту
+    </button>
+
+    <script>
+        const LAST_SCROLL_KEY = 'landing_lite:last_scroll';
+
+        function saveLandingScrollPosition() {
+            try {
+                const payload = {
+                    path: window.location.pathname,
+                    y: Math.max(0, Math.round(window.scrollY || 0)),
+                    ts: Date.now()
+                };
+                sessionStorage.setItem(LAST_SCROLL_KEY, JSON.stringify(payload));
+            } catch (e) {
+                // ignore storage errors
+            }
+        }
+
+        function loadLandingScrollPosition() {
+            try {
+                const raw = sessionStorage.getItem(LAST_SCROLL_KEY);
+                if (!raw) return null;
+                const data = JSON.parse(raw);
+                if (!data || data.path !== window.location.pathname) return null;
+                const y = Number(data.y || 0);
+                return Number.isFinite(y) ? y : null;
+            } catch (e) {
+                return null;
+            }
+        }
+
+        window.addEventListener('beforeunload', saveLandingScrollPosition);
+        window.addEventListener('pagehide', saveLandingScrollPosition);
+
+        // Принудительный scroll в начало страницы при загрузке
+        // (предотвращает автоскролл к видео-элементу)
+        if ('scrollRestoration' in history) {
+            history.scrollRestoration = 'manual';
+        }
+        window.scrollTo(0, 0);
+
+        // Кнопка возврата к месту до обновления страницы.
+        (function() {
+            const btn = document.getElementById('returnToLastPlaceBtn');
+            if (!btn) return;
+
+            const lastY = loadLandingScrollPosition();
+            if (!Number.isFinite(lastY) || lastY < 500) return;
+
+            btn.classList.add('show');
+            btn.addEventListener('click', function() {
+                window.scrollTo({
+                    top: lastY,
+                    behavior: 'smooth'
+                });
+                btn.classList.remove('show');
+            });
+        })();
+
+        // Sticky навигация
+        window.addEventListener('scroll', function() {
+            const nav = document.getElementById('nav');
+            if (window.scrollY > 50) {
+                nav.classList.add('scrolled');
+            } else {
+                nav.classList.remove('scrolled');
+            }
+        });
+
+        // Бургер-меню
+        (function() {
+            var burger = document.getElementById('navBurger');
+            var menu = document.getElementById('navMenu');
+            if (!burger || !menu) return;
+            burger.addEventListener('click', function() {
+                burger.classList.toggle('open');
+                menu.classList.toggle('open');
+            });
+            menu.querySelectorAll('a').forEach(function(link) {
+                link.addEventListener('click', function() {
+                    burger.classList.remove('open');
+                    menu.classList.remove('open');
+                });
+            });
+        })();
+
+        // Плавный скролл к секциям
+        document.querySelectorAll('a[href^="#"]').forEach(anchor => {
+            anchor.addEventListener('click', function(e) {
+                e.preventDefault();
+                const target = document.querySelector(this.getAttribute('href'));
+                if (target) {
+                    target.scrollIntoView({
+                        behavior: 'smooth',
+                        block: 'start'
+                    });
+                }
+            });
+        });
+
+        // Фоновые видео: запускаем второе видео по видимости, но подгружаем заранее.
+        (function() {
+            const heroVideo = document.querySelector('.hero-video');
+            const servicesSection = document.getElementById('services');
+            const servicesVideo = servicesSection ? servicesSection.querySelector('.services-bg-video') : null;
+
+            function safePlay(video) {
+                if (!video) return;
+                const playPromise = video.play();
+                if (playPromise && typeof playPromise.catch === 'function') {
+                    playPromise.catch(() => {});
+                }
+            }
+
+            if (heroVideo) {
+                heroVideo.muted = true;
+                safePlay(heroVideo);
+            }
+
+            if (!servicesVideo) return;
+
+            servicesVideo.muted = true;
+            servicesVideo.pause();
+
+            function markServicesVideoReady() {
+                servicesSection.classList.add('video-ready');
+            }
+
+            servicesVideo.addEventListener('loadeddata', markServicesVideoReady, { once: true });
+            servicesVideo.addEventListener('canplay', markServicesVideoReady, { once: true });
+            servicesVideo.addEventListener('playing', markServicesVideoReady, { once: true });
+
+            if (servicesVideo.readyState >= 2) {
+                markServicesVideoReady();
+            }
+
+            function prewarmServicesVideo() {
+                servicesVideo.preload = 'auto';
+                try {
+                    servicesVideo.load();
+                } catch (e) {
+                    // ignore load errors
+                }
+            }
+
+            if ('requestIdleCallback' in window) {
+                requestIdleCallback(prewarmServicesVideo, { timeout: 1200 });
+            } else {
+                setTimeout(prewarmServicesVideo, 500);
+            }
+
+            if (!('IntersectionObserver' in window)) {
+                safePlay(servicesVideo);
+                return;
+            }
+
+            const observer = new IntersectionObserver((entries) => {
+                entries.forEach((entry) => {
+                    if (entry.isIntersecting) {
+                        safePlay(servicesVideo);
+                    } else {
+                        servicesVideo.pause();
+                    }
+                });
+            }, {
+                threshold: 0.2
+            });
+
+            observer.observe(servicesSection);
+        })();
+
+        // ================================================
+        // Fluent Animated Emoji + Dancing Letters
+        // Модуль для секции «Что умеет Fulfillment Lite»
+        // ================================================
+        (function() {
+            'use strict';
+
+            const emojiManifest = {{ emoji_manifest|tojson|safe }};
+            const servicesSection = document.getElementById('services');
+            if (!servicesSection) return;
+
+            const prefersReducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+
+            // ================================================
+            // 1. Подставляем Google Noto Animated Emoji (WebP)
+            // ================================================
+            const emojiContainers = servicesSection.querySelectorAll('.service-card-emoji');
+
+            emojiContainers.forEach(container => {
+                const card = container.closest('.service-card');
+                const emojiName = card.dataset.emoji;
+                if (!emojiName) return;
+
+                const img = document.createElement('img');
+                const manifestEntry = emojiManifest && emojiManifest[emojiName];
+                const fallbackEntry = emojiManifest && emojiManifest.fallback;
+                const fileName = manifestEntry && manifestEntry.file ? manifestEntry.file : (fallbackEntry && fallbackEntry.file);
+                if (fileName) {
+                    img.src = `/static/emoji/fluent/${fileName}`;
+                } else {
+                    img.src = `/static/emoji/fluent/emoji_${emojiName}.webp`;
+                }
+                img.alt = (manifestEntry && manifestEntry.tags && manifestEntry.tags[0]) || emojiName;
+                img.loading = 'lazy';
+                img.classList.add('emoji-animated');
+
+                // Fallback если картинка не загрузилась
+                img.onerror = function() {
+                    container.innerHTML = '<div class="emoji-fallback">📦</div>';
+                };
+
+                container.appendChild(img);
+            });
+
+            // ================================================
+            // 2. Dancing Letters — разбиваем заголовки на буквы
+            // ================================================
+            const cardTitles = servicesSection.querySelectorAll('.service-card-title');
+
+            cardTitles.forEach(title => {
+                const text = title.textContent;
+                title.innerHTML = '';
+                title.classList.add('dancing-title');
+
+                // Разбиваем на буквы
+                [...text].forEach((char, index) => {
+                    const span = document.createElement('span');
+                    span.className = 'letter';
+                    span.textContent = char === ' ' ? '\u00A0' : char; // неразрывный пробел
+                    span.style.setProperty('--letter-index', index);
+                    title.appendChild(span);
+                });
+            });
+
+            // ================================================
+            // 3. Анимация появления при скролле
+            // ================================================
+            if ('IntersectionObserver' in window && !prefersReducedMotion) {
+                const groupTitles = servicesSection.querySelectorAll('.services-group-title');
+                const serviceCards = servicesSection.querySelectorAll('.service-card');
+                const allElements = [...groupTitles, ...serviceCards];
+
+                const observerCallback = (entries, observer) => {
+                    entries.forEach(entry => {
+                        if (entry.isIntersecting) {
+                            entry.target.classList.add('animate-in');
+                            observer.unobserve(entry.target);
+                        }
+                    });
+                };
+
+                const observer = new IntersectionObserver(observerCallback, {
+                    rootMargin: '0px 0px -50px 0px',
+                    threshold: 0.1
+                });
+
+                // Stagger-задержки
+                const serviceGrids = servicesSection.querySelectorAll('.services-grid');
+                serviceGrids.forEach(grid => {
+                    const cards = grid.querySelectorAll('.service-card');
+                    cards.forEach((card, index) => {
+                        card.style.animationDelay = `${0.1 + index * 0.1}s`;
+                    });
+                });
+
+                allElements.forEach(el => {
+                    el.style.opacity = '0';
+                    observer.observe(el);
+                });
+            }
+
+            // ================================================
+            // 4. Пассивные микро-движения emoji
+            // ================================================
+            if (!prefersReducedMotion) {
+                function triggerRandomEmojiPulse() {
+                    const cards = servicesSection.querySelectorAll('.service-card.animate-in');
+                    if (cards.length === 0) {
+                        setTimeout(triggerRandomEmojiPulse, 2000);
+                        return;
+                    }
+
+                    const randomCard = cards[Math.floor(Math.random() * cards.length)];
+                    const emoji = randomCard.querySelector('.emoji-animated');
+
+                    if (emoji && !randomCard.matches(':hover')) {
+                        emoji.classList.add('pulse');
+                        setTimeout(() => emoji.classList.remove('pulse'), 600);
+                    }
+
+                    setTimeout(triggerRandomEmojiPulse, 4000 + Math.random() * 4000);
+                }
+
+                setTimeout(triggerRandomEmojiPulse, 3000);
+            }
+        })();
+
+        // ================================================
+        // Fluent Animated Emoji для секции «Тарифы»
+        // ================================================
+        (function() {
+            'use strict';
+
+            const emojiManifest = {{ emoji_manifest|tojson|safe }};
+            const pricingSection = document.getElementById('pricing');
+            if (!pricingSection) return;
+
+            const emojiContainers = pricingSection.querySelectorAll('.fl-pricing-card-emoji');
+
+            emojiContainers.forEach(container => {
+                const card = container.closest('.fl-pricing-card');
+                const emojiName = card.dataset.emoji;
+                if (!emojiName) return;
+
+                const img = document.createElement('img');
+                const manifestEntry = emojiManifest && emojiManifest[emojiName];
+                const fallbackEntry = emojiManifest && emojiManifest.fallback;
+                const fileName = manifestEntry && manifestEntry.file ? manifestEntry.file : (fallbackEntry && fallbackEntry.file);
+                if (fileName) {
+                    img.src = `/static/emoji/fluent/${fileName}`;
+                } else {
+                    img.src = `/static/emoji/fluent/emoji_${emojiName}.webp`;
+                }
+                img.alt = (manifestEntry && manifestEntry.tags && manifestEntry.tags[0]) || emojiName;
+                img.loading = 'lazy';
+
+                // Fallback если картинка не загрузилась
+                img.onerror = function() {
+                    container.innerHTML = '<div class="emoji-fallback">📦</div>';
+                };
+
+                container.appendChild(img);
+            });
+        })();
+    </script>
+{% include 'includes/tg_support_fab.html' %}
+    <link rel="stylesheet" href="/static/css/cookie_consent.css">
+    <script src="/static/js/cookie_consent.js" defer></script>
+    {% if perf_debug %}<script src="/static/js/perf_beacon.js" defer></script>{% endif %}
+</body>
+</html>

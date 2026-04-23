@@ -1,0 +1,653 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+    <link rel="shortcut icon" href="/static/favicon.ico?v=v2" />
+    <link rel="apple-touch-icon" sizes="180x180" href="/static/apple-touch-icon.png?v=v2" />
+    <meta name="apple-mobile-web-app-title" content="FF_Lite" />
+    <link rel="manifest" href="/static/site.webmanifest?v=v2" />
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Поставка №{{ supply.supply_number }} — Full Filment</title>
+    <link rel="stylesheet" href="{{ url_for('static', filename='css/styles.css') }}">
+    <link rel="stylesheet" href="{{ url_for('static', filename='css/admin_nav.css') }}">
+    <link rel="stylesheet" href="{{ url_for('static', filename='css/ff_admin_supply_detail.css') }}">
+    <link rel="stylesheet" href="{{ url_for('static', filename='css/ff_instruction_digest.css') }}">
+</head>
+<body class="ff-supply-body" data-supply-id="{{ supply.id }}" data-brief-status="{{ supply.brief_status or 'pending' }}">
+<div class="container ff-supply-container">
+    <nav class="ff-supply__breadcrumb">
+        <a href="{{ url_for('admin_ff_supplies_index') }}" class="ff-supply__breadcrumb-link">← К списку заказов</a>
+    </nav>
+
+    {% set admin_nav_active = 'supplies' %}
+    {% include 'partials/admin_nav_buttons.html' %}
+
+    {% with messages = get_flashed_messages(with_categories=true) %}
+        {% if messages %}
+            <div class="flash-messages" style="margin-bottom:16px;">
+            {% for category, message in messages %}
+                {% set css_cat = category.replace('ff_admin_', '') %}
+                <div class="alert alert-{{ css_cat }}">{{ message }}</div>
+            {% endfor %}
+            </div>
+        {% endif %}
+    {% endwith %}
+    {% if operational_gate_message %}
+        <div class="flash-messages" style="margin-bottom:16px;">
+            <div class="alert alert-error">{{ operational_gate_message }}</div>
+        </div>
+    {% endif %}
+
+    {% set decision = supply.decision %}
+    {% set decision_slug = decision.slug if decision and decision.slug else 'pending' %}
+    {% set decision_status_label = decision.status_label if decision and decision.status_label else decision_status_labels['pending'] %}
+    {% set decision_comment = decision.comment if decision else None %}
+    {% set decision_operator_id = decision.operator_id if decision else None %}
+    {% set decision_is_in_progress = decision and decision.status == 'in_progress' %}
+    {% set decision_gate_open = decision_is_in_progress and (supply.brief_status != 'needs_revision') %}
+    {% set decision_manager_assigned = decision_operator_id %}
+
+    <header class="ff-supply__header">
+        <div class="ff-supply__header-main">
+            <div class="ff-supply__title-row">
+                <h1 class="ff-supply__title">Поставка №{{ supply.supply_number }}</h1>
+                <span class="ff-supply__id">ID: {{ supply.id }}</span>
+                <span class="ff-supply__status ff-supply__status--{{ supply.status }}">{{ supply.status_label }}</span>
+                {% if supply.payment and supply.payment.status and supply.payment.status != 'none' %}
+                    <span class="ff-supply__status ff-supply__status--payment ff-supply__status--{{ supply.payment.slug }}">
+                        {{ supply.payment.status_label }}
+                    </span>
+                {% endif %}
+                <span class="ff-supply__summary-inline">
+                    Добавлено: <strong>{{ supply.summary.added }}</strong> ·
+                    Упаковано: <strong>{{ supply.summary.packed }}</strong> ·
+                    Принято: <strong>{{ supply.summary.accepted }}</strong> ·
+                    Расхождения: <strong>{{ supply.summary.divergences }}</strong>
+                </span>
+            </div>
+            <div class="ff-supply__meta">
+                <span>Склад: {{ supply.warehouse }}{% if supply.transit_warehouse %} → {{ supply.transit_warehouse }}{% endif %}</span>
+                {% if supply.user %}
+                <span>Ответственный: {{ supply.user }}</span>
+                {% endif %}
+                <span>Плановая: {{ supply.planned_date|replace('-', '.') if supply.planned_date else '—' }}</span>
+                <span>Фактическая: {{ supply.actual_date|replace('-', '.') if supply.actual_date else '—' }}</span>
+            {% if supply.origin %}
+            <span>Создано: {{ 'FF' if supply.origin == 'ff' else 'Селлер' }}</span>
+            {% endif %}
+            {% if supply.seller_comment %}
+            <span>Комментарий селлера: {{ supply.seller_comment | replace('\n', ' ') | e }}</span>
+            {% endif %}
+        </div>
+            {% set customer_orders = supply.customer_orders or [] %}
+            {% if customer_orders %}
+            <div class="ff-supply__meta ff-supply__meta--orders">
+                {% set primary_order = customer_orders[0] %}
+                {% set extra_orders = (customer_orders|length) - 1 %}
+                {% set orders_title = customer_orders|map(attribute='number')|select|map('string')|list|join(', ') %}
+                <span>Заказ покупателя:
+                    <a href="{{ url_for('admin_ff_customer_order_detail', order_id=primary_order.id) }}"
+                       class="ff-supply__order-link"
+                       {% if orders_title %}title="{{ orders_title }}"{% endif %}>
+                        {{ primary_order.number or ('Заказ #' ~ primary_order.id) }}
+                    </a>
+                    {% if extra_orders > 0 %}
+                        <span class="ff-supply__order-extra">+{{ extra_orders }}</span>
+                    {% endif %}
+                </span>
+            </div>
+            {% endif %}
+        </div>
+        <div class="ff-supply__header-actions">
+            <!--
+            LEGACY_ACCEPTANCE_FLOW:
+            Кнопка "Закрыть приёмку" относится к старому контурy агрегатной приёмки.
+            Отключена в UI. Старый код и ручки оставлены в бэкенде для совместимости.
+            <button type="button" class="ff-supply__action-btn ff-supply__action-btn--primary" data-action="close-acceptance">Закрыть приёмку</button>
+            -->
+            <button type="button"
+                    class="ff-supply__action-btn"
+                    data-action="mark-shipped"
+                    {% if not decision_gate_open %}disabled title="Операции недоступны до решения менеджера"{% endif %}>Отправить на МП</button>
+            {% if supply.status == 'shipped-to-wb' %}
+            <button type="button"
+                    class="ff-supply__action-btn ff-supply__action-btn--secondary"
+                    data-action="reopen-acceptance"
+                    {% if not decision_gate_open %}disabled title="Операции недоступны до решения менеджера"{% endif %}>Открыть снова</button>
+            {% endif %}
+        </div>
+    </header>
+
+    {% if ff_is_director or is_admin_legacy %}
+    <section class="ff-supply-decision"
+             data-decision-panel
+             data-decision-status="{{ decision.status if decision else 'pending' }}"
+             data-decision-operator-id="{{ decision_operator_id or '' }}">
+        <div class="ff-supply-decision__info">
+            <div class="ff-supply-decision__status-line">
+                <span class="ff-supply-decision__label">Решение менеджера</span>
+                <span class="ff-supply-decision__badge ff-supply-decision__badge--{{ decision_slug }}">{{ decision_status_label }}</span>
+            </div>
+            <p class="ff-supply-decision__comment{% if not decision_comment %} is-muted{% endif %}">
+                {% if decision_comment %}
+                    {{ decision_comment | replace('\n', '<br>') | safe }}
+                {% else %}
+                    Комментарий пока не добавлен.
+                {% endif %}
+            </p>
+        <div class="ff-supply-decision__meta">
+            <span>Менеджер: {{ (decision.operator_name if decision else None) or 'не назначен' }}</span>
+            <span>Обновлено: {{ (decision.updated_display if decision else None) or '—' }}</span>
+        </div>
+    </div>
+        {% set brief_status = (supply.brief_status or '') %}
+        {% set disabled_common = brief_status in ['cancelled', 'shipped_to_wb'] %}
+        {% set decision_actions_blocked = (not decision_manager_assigned) or decision_is_in_progress %}
+        {% set disable_decision_actions = disabled_common or decision_actions_blocked %}
+        {% set disable_cancel = (disabled_common or brief_status == 'acceptance_closed') or decision_actions_blocked %}
+        {% set disable_accept = disable_decision_actions or brief_status == 'needs_revision' %}
+        <div class="ff-supply-decision__actions" role="group" aria-label="Действия менеджера">
+            <label class="ff-supply-decision__field ff-supply-decision__field--select">
+                <span>Менеджер</span>
+                <select data-decision-operator-select {% if decision_is_in_progress or not manager_options %}disabled{% endif %}>
+                    {% if manager_options %}
+                        <option value="">— Выберите менеджера —</option>
+                        {% for manager in manager_options %}
+                            <option value="{{ manager.id }}" {% if decision_operator_id == manager.id %}selected{% endif %}>
+                                {{ manager.label }}{% if manager.role %} · {{ manager.role }}{% endif %}
+                            </option>
+                        {% endfor %}
+                    {% else %}
+                        <option value="">Нет активных сотрудников</option>
+                    {% endif %}
+                </select>
+            </label>
+            <button type="button"
+                    class="ff-supply-decision__btn ff-supply-decision__btn--primary"
+                    data-decision-action="in_progress"
+                    {% if disable_accept %}disabled{% endif %}
+                    {% if disabled_common or brief_status == 'needs_revision' %}data-decision-base-disabled="1"{% endif %}>
+                Принять
+            </button>
+            <button type="button"
+                    class="ff-supply-decision__btn"
+                    data-decision-action="needs_revision"
+                    data-decision-label="Отправить на доработку"
+                    {% if disable_decision_actions %}disabled{% endif %}
+                    {% if disabled_common %}data-decision-base-disabled="1"{% endif %}>
+                Отправить на доработку
+            </button>
+            <button type="button"
+                    class="ff-supply-decision__btn"
+                    data-decision-action="return_goods"
+                    data-decision-label="Возврат товара"
+                    {% if disable_decision_actions %}disabled{% endif %}
+                    {% if disabled_common %}data-decision-base-disabled="1"{% endif %}>
+                Возврат товара
+            </button>
+            <button type="button"
+                    class="ff-supply-decision__btn ff-supply-decision__btn--danger"
+                    data-decision-action="cancelled"
+                    data-decision-label="Отменить"
+                    {% if disable_cancel %}disabled{% endif %}
+                    {% if disabled_common or brief_status == 'acceptance_closed' %}data-decision-base-disabled="1"{% endif %}>
+                Отменить
+            </button>
+            <button type="button"
+                    class="ff-supply-decision__btn ff-supply-decision__btn--hint"
+                    data-decision-hint-open>
+                Подсказка
+            </button>
+        </div>
+    </section>
+    {% endif %}
+
+    <!--
+    FF SUPPLY BUTTONS LAYOUT (forensics):
+    - Tabs container: .ff-supply__tabs-row > .ff-supply__tabs holds action links (acceptance, packaging, KIZ, etc.).
+    - "Товары" button removed (was a legacy no-op indicator, items table is always visible on this page).
+    - Reason for big gap: flex-разметка .ff-supply__tabs-row с gap и отдельный standalone anchor без общего flex-враппера.
+    -->
+    <div class="ff-supply__tabs-row ff-supply-tabs">
+        <div class="ff-supply__tabs" role="tablist">
+            <a href="{{ url_for('admin_ff_supply_logistics_view', supply_id=supply.id) }}" class="ff-supply__tab" role="tab" aria-selected="false">Забор товара</a>
+            {% if decision_gate_open %}
+                <a href="{{ url_for('admin_ff_supply_real_acceptance_view', supply_id=supply.id) }}" class="ff-supply__tab" role="tab" aria-selected="false">Начать приёмку</a>
+                <a href="{{ url_for('admin_ff_supply_packaging_view', supply_id=supply.id) }}" class="ff-supply__tab">Начать упаковку</a>
+                <a href="{{ url_for('admin_ff_supply_distribution_review', supply_id=supply.id) }}" class="ff-supply__tab">Согласовать распределение</a>
+            {% else %}
+                <span class="ff-supply__tab is-disabled" role="tab" aria-disabled="true">Начать приёмку</span>
+                <span class="ff-supply__tab is-disabled" role="tab" aria-disabled="true">Начать упаковку</span>
+                <span class="ff-supply__tab is-disabled" role="tab" aria-disabled="true">Согласовать распределение</span>
+            {% endif %}
+            <a href="{{ url_for('admin_ff_supply_expenses_view', supply_id=supply.id) }}" class="ff-supply__tab">Расходные материалы</a>
+            <div class="ff-supply__kiz"
+                 data-kiz-wrapper
+                 data-list-url="{{ url_for('admin_ff_brief_kiz_list', brief_id=supply.id) }}"
+                 data-download-template="{{ url_for('admin_ff_brief_kiz_file', brief_id=supply.id, filename='__FILENAME__') }}">
+                <button type="button"
+                        class="ff-supply__tab kiz-btn"
+                        data-kiz-trigger
+                        disabled
+                        title="PDF содержит КИЗ и/или штрих-коды, загруженные селлером. Это материалы для печати.">КИЗ / ШК (PDF)</button>
+                <div class="ff-kiz-dropdown" data-kiz-dropdown hidden>
+                    <div class="ff-kiz-dropdown-header">
+                        <strong>Файлы КИЗ</strong>
+                        <button type="button" class="ff-kiz-dropdown-close" data-kiz-close aria-label="Закрыть">×</button>
+                    </div>
+                    <div class="ff-kiz-dropdown-body">
+                        <p class="ff-muted" data-kiz-empty>Файлы КИЗ не найдены.</p>
+                        <ul class="ff-kiz-dropdown-list" data-kiz-list></ul>
+                    </div>
+                    <div class="ff-kiz-dropdown-footer" data-kiz-error hidden></div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    {% include 'partials/ff_instruction_digest.html' %}
+
+    <section class="ff-supply__controls" aria-label="Управление таблицей">
+        <div class="ff-supply__controls-left">
+            <div class="ff-supply__search-group">
+                <label class="ff-supply__search-label" for="ff-supply-search">Поиск</label>
+                <input type="search" id="ff-supply-search" class="ff-supply__search" placeholder="Баркод, артикул WB или продавца" autocomplete="off">
+            </div>
+        </div>
+        <div class="ff-supply__controls-right">
+            <button type="button" class="ff-supply__control-btn" data-action="download-table">
+                Скачать Excel/CSV
+            </button>
+            <button type="button" id="btn-print-all" class="ff-supply__control-btn">
+                Печать ШК
+            </button>
+            <div class="ff-supply__columns">
+                <button type="button" class="ff-supply__control-btn" data-action="toggle-columns">Столбцы</button>
+                <div class="ff-supply__columns-panel" data-columns-panel hidden>
+                    <div class="ff-supply__columns-header">
+                        <span>Отображение столбцов</span>
+                        <button type="button" class="ff-supply__columns-close" aria-label="Закрыть" data-columns-close>×</button>
+                    </div>
+                    <div class="ff-supply__columns-list" data-columns-list></div>
+                    <div class="ff-supply__columns-footer">
+                        <button type="button" class="ff-supply__columns-reset" data-columns-reset>Сбросить</button>
+                    </div>
+                </div>
+            </div>
+            <button type="button" class="ff-supply__control-btn" data-action="manage-columns">
+                Управление колонками
+            </button>
+            <button type="button" class="ff-supply__control-btn" data-action="columns-guide">
+                Как работать со столбцами
+            </button>
+        </div>
+    </section>
+
+    <section class="ff-supply__table-section" aria-live="polite">
+        <div class="ff-supply__states">
+            <div class="ff-supply__state" data-state="loading">
+                <p>Загружаем товары…</p>
+            </div>
+            <div class="ff-supply__state" data-state="empty" hidden>
+                <p>Товары не добавлены.</p>
+            </div>
+            <div class="ff-supply__state" data-state="no-results" hidden>
+                <p>Нет результатов для текущего поиска.</p>
+            </div>
+        </div>
+        <div class="ff-supply__table-scroll" data-table-scroll hidden>
+            <table class="ff-supply__table" data-table>
+                <thead data-table-head></thead>
+                <tbody data-table-body></tbody>
+            </table>
+        </div>
+    </section>
+
+    <section class="ff-supply__cards" data-cards hidden aria-label="Товары (карточки для мобильных)"></section>
+</div>
+
+<template id="ff-supply-manage-columns-template">
+    <div class="ff-supply__columns-modal" role="dialog" aria-modal="true">
+        <div class="ff-supply__columns-card">
+            <header class="ff-supply__columns-card-header">
+                <div class="ff-supply__columns-card-info">
+                    <h2>Управление колонками</h2>
+                    <p>Перетащите для изменения порядка, измените названия или удалите лишние столбцы.</p>
+                </div>
+                <div class="ff-supply__columns-card-actions">
+                    <button type="button" class="ff-supply__btn-secondary" data-columns-modal-add>Добавить колонку</button>
+                    <button type="button" class="ff-supply__modal-close" data-columns-modal-close aria-label="Закрыть">×</button>
+                </div>
+            </header>
+            <div class="ff-supply__columns-card-body">
+                <div class="ff-supply__columns-list ff-supply__columns-list--manager" data-manage-columns-list>
+                    <!-- пункты генерируются JS -->
+                </div>
+            </div>
+            <footer class="ff-supply__columns-card-footer">
+                <button type="button" class="ff-supply__btn-secondary" data-columns-modal-cancel>Отмена</button>
+                <button type="button" class="ff-supply__btn-danger" data-columns-modal-reset>Сбросить к стандарту</button>
+                <button type="button" class="ff-supply__btn-primary" data-columns-modal-save>Сохранить</button>
+            </footer>
+        </div>
+    </div>
+</template>
+
+<template id="ff-supply-columns-guide-template">
+    <div class="ff-supply__columns-modal" role="dialog" aria-modal="true">
+        <div class="ff-supply__columns-guide">
+            <header class="ff-supply__columns-guide-header">
+                <h2>Как работать со столбцами</h2>
+                <button type="button" class="ff-supply__modal-close" data-columns-guide-close aria-label="Закрыть">×</button>
+            </header>
+            <div class="ff-supply__columns-guide-body">
+                <ol>
+                    <li>Нажмите кнопку <strong>«Управление колонками»</strong>, чтобы открыть список всех полей поставки.</li>
+                    <li>Обязательные столбцы отмечены значком «Обязательный» и всегда включены. Их можно перемещать, но нельзя скрыть или удалить.</li>
+                    <li>Чтобы добавить новый столбец, нажмите <strong>«Добавить колонку»</strong> в правом верхнем углу модального окна. Укажите название, выберите тип (текст, число, дата, <strong>чекбокс</strong>, заметка или статус). Чекбокс — это поле «Да/Нет» (галочка). Для типа «Статус» задайте набор значений.</li>
+                    <li>Выключите ненужные столбцы переключателем <strong>«Показать»</strong> — строка станет полупрозрачной. При необходимости удалите пользовательскую колонку кнопкой <strong>«Удалить»</strong>.</li>
+                    <li>Перетащите строки мышью за значок ☰, чтобы поменять порядок. После изменений нажмите <strong>«Сохранить»</strong>. Кнопка «Сбросить к стандарту» вернёт базовый набор.</li>
+                    <li>Настройки сохраняются для всей команды: выбранные столбцы появятся в таблице, мобильных карточках и выгрузке.</li>
+                </ol>
+                <p class="ff-supply__columns-guide-note">Помните: добавленные колонки появляются для всех товаров. Если столбец больше не нужен, лучше скрыть его или удалить в модалке.</p>
+            </div>
+            <footer class="ff-supply__columns-guide-footer">
+                <button type="button" class="ff-supply__btn-primary" data-columns-guide-close>Понятно</button>
+            </footer>
+        </div>
+    </div>
+</template>
+
+<script>
+    window.ffSupplyDetail = {{ supply | tojson }};
+    window.csrfToken = "{{ csrf_token }}";
+    window.ffPrinterConfig = {{ (printer_config or {'send_enabled': False, 'host': '', 'port': 9100, 'dialect': 'tspl'}) | tojson }};
+    window.ffSupplyDecisionConfig = {
+        briefId: {{ supply.id }},
+        commentRequired: {{ (decision_comment_required or []) | tojson }},
+        statusLabels: {{ decision_status_labels | tojson }}
+    };
+    </script>
+<script src="{{ url_for('static', filename='js/ff_instruction_digest.js') }}" defer></script>
+<script src="{{ url_for('static', filename='js/ff_admin_supply_detail.js') }}" defer></script>
+<template id="ff-acceptance-close-modal">
+    <div class="ff-supply__columns-modal" role="dialog" aria-modal="true">
+        <div class="ff-supply__columns-card" style="max-width:840px;">
+            <header class="ff-supply__columns-card-header">
+                <div class="ff-supply__columns-card-info">
+                    <h2>Итог приёмки</h2>
+                    <p>Заявлено / Принято / Остаток</p>
+                </div>
+                <div class="ff-supply__columns-card-actions">
+                    <button type="button" class="ff-supply__modal-close" data-modal-close aria-label="Закрыть">×</button>
+                </div>
+            </header>
+            <div class="ff-supply__columns-card-body">
+                <div data-acceptance-summary></div>
+                <label style="display:flex; gap:8px; align-items:center; margin-top:8px;">
+                    <input type="checkbox" data-acceptance-store-leftovers checked>
+                    <span>Остатки отправить на хранение</span>
+                </label>
+            </div>
+            <footer class="ff-supply__columns-card-footer">
+                <button type="button" class="ff-supply__btn-secondary" data-modal-close>Отмена</button>
+                <button type="button" class="ff-supply__btn-primary" data-acceptance-confirm>Подтвердить</button>
+            </footer>
+        </div>
+    </div>
+    </template>
+
+<!-- Print barcodes modal -->
+<template id="ff-print-modal">
+    <div class="ff-supply__columns-modal" role="dialog" aria-modal="true">
+        <div class="ff-supply__columns-card" style="max-width:560px;">
+            <header class="ff-supply__columns-card-header">
+                <div class="ff-supply__columns-card-info">
+                    <h2>Печать штрих-кодов</h2>
+                </div>
+                <div class="ff-supply__columns-card-actions">
+                    <button type="button" class="ff-supply__modal-close" data-print-close aria-label="Закрыть">&times;</button>
+                </div>
+            </header>
+            <div class="ff-supply__columns-card-body">
+                <div class="ff-print-modal__form">
+                    <div class="ff-print-modal__field">
+                        <span class="ff-print-modal__field-label">
+                            Модель принтера
+                            <span class="ff-print-modal__tip" data-tip="Выберите модель принтера этикеток, который подключён на складе.">?</span>
+                        </span>
+                        <select data-print-field="printer" hidden>
+                            <option value="xprinter_tspl_203">XPrinter XP-420B</option>
+                            <option value="tsc_203">TSC (совместимый)</option>
+                        </select>
+                        <div class="ff-print-modal__cards">
+                            <div class="ff-print-modal__card ff-print-modal__card--active" data-sync-for="printer" data-sync-value="xprinter_tspl_203">
+                                <span class="ff-print-modal__card-name">XPrinter XP-420B</span>
+                            </div>
+                            <div class="ff-print-modal__card" data-sync-for="printer" data-sync-value="tsc_203">
+                                <span class="ff-print-modal__card-name">TSC (совместимый)</span>
+                            </div>
+                        </div>
+                    </div>
+                    <div class="ff-print-modal__field">
+                        <span class="ff-print-modal__field-label">Размер этикетки</span>
+                        <select data-print-field="label" hidden>
+                            <option value="58x40">58 &times; 40 мм</option>
+                            <option value="58x30">58 &times; 30 мм</option>
+                        </select>
+                        <div class="ff-print-modal__cards">
+                            <div class="ff-print-modal__card ff-print-modal__card--active" data-sync-for="label" data-sync-value="58x40">
+                                <span class="ff-print-modal__card-size">58 &times; 40</span>
+                                <span class="ff-print-modal__card-unit">мм</span>
+                            </div>
+                            <div class="ff-print-modal__card" data-sync-for="label" data-sync-value="58x30">
+                                <span class="ff-print-modal__card-size">58 &times; 30</span>
+                                <span class="ff-print-modal__card-unit">мм</span>
+                            </div>
+                        </div>
+                    </div>
+                    <select data-print-field="format" hidden>
+                        <option value="auto">Авто</option>
+                        <option value="ean13">EAN-13</option>
+                        <option value="code128">Code-128</option>
+                    </select>
+                    <div class="ff-print-modal__field ff-print-modal__field--readonly">
+                        <span class="ff-print-modal__field-label">Тип штрих-кода</span>
+                        <span class="ff-print-modal__field-value">Авто (определяется по длине кода)</span>
+                    </div>
+                    <fieldset class="ff-print-modal__fieldset">
+                        <legend class="ff-print-modal__field-label">Способ печати</legend>
+                        <label class="ff-print-modal__radio">
+                            <input type="radio" name="print-mode" value="browser" checked>
+                            <span>Посмотреть и напечатать</span>
+                            <span class="ff-print-modal__tip" data-tip="Откроется страница с этикетками в браузере. Посмотрите результат и нажмите Ctrl+P для печати на обычном или термо-принтере.">?</span>
+                        </label>
+                        <label class="ff-print-modal__radio" style="opacity:0.5;">
+                            <input type="radio" name="print-mode" value="tspl_file">
+                            <span>Скачать TSPL-файл</span>
+                            <span style="color:#888; font-size:11px;">(служебный формат, не PDF)</span>
+                            <span class="ff-print-modal__tip" data-tip="Скачается файл с командами для термопринтера (.tspl). Это НЕ PDF и НЕ картинка. Файл нужно отправить на принтер через специальную программу (TSC Diagnostic Tool, BarTender и т.п.). Если вы не знаете что это — используйте первый вариант.">?</span>
+                        </label>
+                        <label class="ff-print-modal__radio" style="opacity:0.5;">
+                            <input type="radio" name="print-mode" value="tspl_send">
+                            <span>Отправить на термопринтер напрямую</span>
+                            <span style="color:#888; font-size:11px;">(нужна настройка)</span>
+                            <span class="ff-print-modal__tip" data-tip="Этикетки будут отправлены на термопринтер напрямую по сети. Требуется: термопринтер подключён, IP настроен в параметрах склада. Если не настроено — используйте первый вариант.">?</span>
+                        </label>
+                        <div data-tspl-warning style="display:none; color:#a00; font-size:12px; margin-top:4px;">Термопринтер не подключён. Используйте первый вариант — «Посмотреть и напечатать».</div>
+                    </fieldset>
+                    <p class="ff-print-modal__hint">Совет: для печати используйте первый вариант. В окне печати браузера выберите масштаб 100% и уберите поля страницы.</p>
+                </div>
+            </div>
+            <footer class="ff-supply__columns-card-footer">
+                <button type="button" class="ff-supply__btn-secondary" data-print-cancel>Отмена</button>
+                <button type="button" class="ff-supply__btn-primary" data-print-confirm>Печатать</button>
+            </footer>
+        </div>
+    </div>
+</template>
+
+<!-- Sync radio cards ↔ hidden selects in print modal -->
+<script>
+(function() {
+    function syncCardsFromSelects(form) {
+        form.querySelectorAll('.ff-print-modal__cards').forEach(function(group) {
+            var cards = group.querySelectorAll('[data-sync-for]');
+            if (!cards.length) return;
+            var selName = cards[0].getAttribute('data-sync-for');
+            var sel = form.querySelector('[data-print-field="' + selName + '"]');
+            if (!sel) return;
+            cards.forEach(function(c) {
+                c.classList.toggle('ff-print-modal__card--active',
+                    c.getAttribute('data-sync-value') === sel.value);
+            });
+        });
+    }
+    document.addEventListener('click', function(e) {
+        var card = e.target.closest('[data-sync-for]');
+        if (!card) return;
+        var form = card.closest('.ff-print-modal__form');
+        if (!form) return;
+        var selName = card.getAttribute('data-sync-for');
+        var value = card.getAttribute('data-sync-value');
+        var sel = form.querySelector('[data-print-field="' + selName + '"]');
+        if (sel) {
+            sel.value = value;
+            sel.dispatchEvent(new Event('change', { bubbles: true }));
+        }
+        card.closest('.ff-print-modal__cards').querySelectorAll('[data-sync-for]').forEach(function(c) {
+            c.classList.remove('ff-print-modal__card--active');
+        });
+        card.classList.add('ff-print-modal__card--active');
+    });
+    var obs = new MutationObserver(function(mutations) {
+        for (var i = 0; i < mutations.length; i++) {
+            for (var j = 0; j < mutations[i].addedNodes.length; j++) {
+                var node = mutations[i].addedNodes[j];
+                if (node.nodeType !== 1) continue;
+                var form = node.querySelector && node.querySelector('.ff-print-modal__form');
+                if (form) setTimeout(function() { syncCardsFromSelects(form); }, 0);
+            }
+        }
+    });
+    obs.observe(document.body, { childList: true, subtree: true });
+})();
+</script>
+
+<template id="ff-decision-comment-modal">
+    <div class="ff-supply__columns-modal" data-decision-modal>
+        <div class="ff-supply__columns-card ff-supply__columns-card--compact" role="dialog" aria-modal="true">
+            <header class="ff-supply__columns-card-header">
+                <div class="ff-supply__columns-card-info">
+                    <h2 data-modal-title>Комментарий</h2>
+                    <p data-modal-description>Укажите причину изменения решения.</p>
+                </div>
+                <div class="ff-supply__columns-card-actions">
+                    <button type="button" class="ff-supply__modal-close" data-modal-close aria-label="Закрыть">×</button>
+                </div>
+            </header>
+            <div class="ff-supply__columns-card-body">
+                <label class="ff-supply-decision__field">
+                    <span>Комментарий</span>
+                    <textarea rows="3" data-modal-comment placeholder="Опишите причину" autofocus></textarea>
+                </label>
+                <p class="ff-supply-decision__hint">Комментарий увидит клиент и команда фулфилмента.</p>
+            </div>
+            <footer class="ff-supply__columns-card-footer">
+                <button type="button" class="ff-supply__btn-secondary" data-modal-cancel>Отмена</button>
+                <button type="button" class="ff-supply__btn-primary" data-modal-confirm>Отправить</button>
+            </footer>
+        </div>
+    </div>
+</template>
+
+<template id="ff-decision-hint-modal">
+    <div class="ff-supply__columns-modal" data-hint-backdrop>
+        <div class="ff-supply__columns-card ff-supply__columns-card--wide" role="dialog" aria-modal="true">
+            <header class="ff-supply__columns-card-header">
+                <div class="ff-supply__columns-card-info">
+                    <h2>Подсказка по статусам</h2>
+                    <p>Что означают кнопки решения менеджера</p>
+                </div>
+                <div class="ff-supply__columns-card-actions">
+                    <button type="button" class="ff-supply__modal-close" data-hint-close aria-label="Закрыть">×</button>
+                </div>
+            </header>
+            <div class="ff-supply__columns-card-body ff-supply__columns-card-body--spacious">
+                <div class="ff-supply-hint-block">
+                    <strong>Принять</strong>
+                    <p>Прежде чем нажимать кнопку «Принять», менеджер обязан глазами проверить всю заявку. Проверяем:</p>
+                    <ol>
+                        <li>фотографии: соответствуют ли они заявленным данным;</li>
+                        <li>цвет, бренд, поставщика; нет ли дублей и созданных подряд одинаковых заявок;</li>
+                        <li>количество и логику распределения по складам;</li>
+                        <li>наличие даты желаемой поставки.</li>
+                    </ol>
+                    <p>Если есть сомнения, лучше перепроверить. «Принять» означает, что заявка идёт в работу без необходимости доработок.</p>
+                </div>
+                <div class="ff-supply-hint-block">
+                    <strong>Отправить на доработку</strong>
+                    <p>Используем в тех случаях, когда в заявке явно не хватает каких-то данных: отсутствуют цифры в бар-коде, некорректно заполнены обязательные поля, количество распределено нелогично или видно любую другую ошибку. Важно: мы не просто нажимаем кнопку. Мы обязательно дублируем связь в живой канал — звоним клиенту или пишем ему. Должны сказать: «Мы отправили вашу заявку на доработку, зайдите в кабинет и исправьте ошибки». Менеджер обязан это понимать и проговаривать.</p>
+                </div>
+                <div class="ff-supply-hint-block">
+                    <strong>Возврат товара</strong>
+                    <p>Очень жёсткое действие. После нажатия формируется акт возврата, и товар действительно отправится обратно клиенту. Это решение нужно принимать только после согласования с директором фулфилмента. Возврат — редкое явление и применяется, когда договорённости между фулфилментом и клиентом не могут быть достигнуты. Кнопка требует очень внимательного обращения.</p>
+                </div>
+                <div class="ff-supply-hint-block">
+                    <strong>Отменить</strong>
+                    <p>Эта кнопка отменяет заявку целиком. После отмены её нельзя отредактировать, только удалить или отправить в архив. Когда использовать? Если клиент сделал слишком много ошибок, сам говорит: «Давайте я создам новую заявку, так быстрее». Или если заявка создана по ошибке. Тогда менеджер понимает это и нажимает «Отменить». Отменённая заявка какое-то время висит в общем списке приёмок, но она никому не мешает, можно спокойно работать с другими.</p>
+                </div>
+            </div>
+            <footer class="ff-supply__columns-card-footer">
+                <button type="button" class="ff-supply__btn-primary" data-hint-close>Понятно</button>
+            </footer>
+        </div>
+    </div>
+</template>
+
+<script>
+document.addEventListener('DOMContentLoaded', function() {
+    const openBtn = document.querySelector('[data-decision-hint-open]');
+    const tpl = document.getElementById('ff-decision-hint-modal');
+    if (!openBtn || !tpl) return;
+
+    function bindModal(modal) {
+        const closeEls = modal.querySelectorAll('[data-hint-close]');
+        const backdrop = modal.querySelector('[data-hint-backdrop]');
+        function close() {
+            modal.remove();
+            document.body.style.overflow = '';
+        }
+        closeEls.forEach((btn) => btn.addEventListener('click', close));
+        if (backdrop) {
+            backdrop.addEventListener('click', (e) => {
+                if (e.target === backdrop) {
+                    close();
+                }
+            });
+        }
+    }
+
+    openBtn.addEventListener('click', function() {
+        const clone = tpl.content.firstElementChild.cloneNode(true);
+        bindModal(clone);
+        document.body.appendChild(clone);
+        document.body.style.overflow = 'hidden';
+    });
+});
+</script>
+
+<div id="ff-photo-modal" class="ff-photo-modal" hidden>
+    <div class="ff-photo-modal__content">
+        <button type="button" class="ff-photo-modal__close" aria-label="Закрыть">×</button>
+        <img src="" alt="Фото товара" id="ff-photo-modal-img">
+    </div>
+</div>
+
+<div id="ff-photo-hover-preview" class="ff-photo-hover-preview" hidden>
+    <img src="" alt="Превью">
+</div>
+    <link rel="stylesheet" href="/static/css/cookie_consent.css">
+    <script src="/static/js/cookie_consent.js" defer></script>
+</body>
+</html>

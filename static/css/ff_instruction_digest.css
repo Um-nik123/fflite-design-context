@@ -1,0 +1,311 @@
+/* =====================================================
+   FF INSTRUCTION DIGEST — COMPACT STYLE
+   Matches ff_admin_packaging.css design
+   ===================================================== */
+
+.ff-instructions-wrap {
+    margin: 0;
+    padding: 6px 12px;
+    background: #e7f6f8;
+    border-bottom: 1px solid #9ad3dc;
+}
+
+.ff-instructions {
+    border: none;
+    border-radius: 0;
+    padding: 0;
+    background: transparent;
+    box-shadow: none;
+}
+
+.ff-instructions__header {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    margin-bottom: 6px;
+}
+
+.ff-instructions__title {
+    margin: 0;
+    font-size: 11px;
+    font-weight: 600;
+    color: #0f766e;
+    text-transform: uppercase;
+    letter-spacing: 0.03em;
+}
+
+.ff-instructions__list {
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+}
+
+.ff-instructions__list--single {
+    gap: 8px;
+}
+
+.ff-instructions__item {
+    border: none;
+    border-radius: 4px;
+    padding: 6px 10px;
+    background: #d4eff4;
+    display: flex;
+    align-items: flex-start;
+    gap: 10px;
+    flex: 1;
+    min-width: 0;
+}
+
+.ff-instructions__item--single {
+    background: #c6edf2;
+    border: 1px solid #8bc8d2;
+}
+
+.ff-instructions__preview {
+    font-size: 11px;
+    line-height: 1.4;
+    color: #134e4a;
+    flex: 1;
+    min-width: 0;
+}
+
+.ff-instructions__meta {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+}
+
+.ff-instructions__meta-actions {
+    display: inline-flex;
+    align-items: center;
+    gap: 4px;
+}
+
+.ff-instructions__meta-actions .btn {
+    padding: 2px 6px;
+    font-size: 10px;
+    border-radius: 4px;
+}
+
+.ff-instructions__badge {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    padding: 1px 5px;
+    border-radius: 3px;
+    background: #0d9488;
+    color: #fff;
+    font-size: 10px;
+    font-weight: 600;
+}
+
+/* ===== MODAL — COMPACT ===== */
+.ff-instructions-modal-overlay {
+    position: fixed;
+    inset: 0;
+    z-index: 10000;
+    background: rgba(15, 23, 42, 0.5);
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    padding: 16px;
+}
+
+.ff-instructions-modal-overlay[hidden] {
+    display: none;
+}
+
+.ff-instructions-modal {
+    width: 95vw;
+    max-width: 1400px;
+    max-height: 80vh;
+    background: #fff;
+    border-radius: 8px;
+    display: flex;
+    flex-direction: column;
+    box-shadow: 0 16px 40px rgba(15, 23, 42, 0.25);
+    overflow: hidden;
+}
+
+.ff-instructions-modal__header {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    padding: 10px 14px;
+    border-bottom: 1px solid #e2e8f0;
+    background: #f8fafc;
+}
+
+.ff-instructions-modal__title {
+    margin: 0;
+    font-size: 13px;
+    font-weight: 600;
+    color: #0f172a;
+}
+
+.ff-instructions-modal__close {
+    width: 24px;
+    height: 24px;
+    border: none;
+    border-radius: 4px;
+    background: #e2e8f0;
+    font-size: 14px;
+    cursor: pointer;
+    color: #475569;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    transition: background 0.12s;
+}
+
+.ff-instructions-modal__close:hover {
+    background: #cbd5e1;
+    color: #0f172a;
+}
+
+.ff-instructions-modal__body {
+    flex: 1 1 auto;
+    padding: 10px 14px;
+    overflow: auto;
+}
+
+.ff-instructions-modal__content {
+    display: grid;
+    grid-template-columns: 1fr 320px;
+    gap: 12px;
+    height: 100%;
+    min-height: 200px;
+}
+
+.ff-instructions-modal__table {
+    overflow: auto;
+    border: 1px solid #e2e8f0;
+    min-width: 0;
+}
+
+.ff-instructions-table {
+    width: 100%;
+    min-width: 800px;
+    border-collapse: collapse;
+    font-size: 12px;
+}
+
+.ff-instructions-table th,
+.ff-instructions-table td {
+    padding: 8px 10px;
+    text-align: left;
+    border-bottom: 1px solid #e2e8f0;
+}
+
+.ff-instructions-table th {
+    font-size: 10px;
+    text-transform: uppercase;
+    letter-spacing: 0.03em;
+    color: #64748b;
+    background: #f8fafc;
+    font-weight: 600;
+}
+
+.ff-instructions-table tbody tr {
+    cursor: pointer;
+    transition: background 0.12s;
+}
+
+.ff-instructions-table tbody tr:hover {
+    background: #f1f5f9;
+}
+
+.ff-instructions-table tbody tr.is-active {
+    background: #dbeafe;
+}
+
+.ff-instructions-cell {
+    vertical-align: top;
+}
+
+.ff-instructions-cell--text {
+    min-width: 200px;
+}
+
+.ff-instructions-cell--count {
+    white-space: nowrap;
+    font-weight: 600;
+    color: #0f766e;
+}
+
+.ff-instructions-row-preview {
+    font-weight: 500;
+    color: #0f172a;
+    font-size: 12px;
+}
+
+.ff-instructions__example {
+    font-size: 11px;
+    color: #64748b;
+    margin-bottom: 2px;
+}
+
+.ff-instructions__full[hidden] {
+    display: none;
+}
+
+.ff-instructions-modal__detail {
+    border: 1px solid #e2e8f0;
+    border-radius: 6px;
+    padding: 10px 12px;
+    background: #f8fafc;
+    display: flex;
+    flex-direction: column;
+    min-height: 100px;
+}
+
+.ff-instructions-modal__detail-title {
+    font-size: 10px;
+    font-weight: 600;
+    color: #64748b;
+    text-transform: uppercase;
+    letter-spacing: 0.03em;
+    margin-bottom: 6px;
+}
+
+.ff-instructions-modal__detail-body {
+    font-size: 12px;
+    color: #0f172a;
+    white-space: pre-wrap;
+    overflow: auto;
+    flex: 1;
+    line-height: 1.5;
+}
+
+.ff-instructions-modal__footer {
+    padding: 10px 14px;
+    border-top: 1px solid #e2e8f0;
+    background: #f8fafc;
+    display: flex;
+    justify-content: flex-end;
+    gap: 8px;
+}
+
+.ff-instructions-modal__footer .btn {
+    padding: 5px 12px;
+    font-size: 11px;
+}
+
+body.ff-instructions-modal-open {
+    overflow: hidden;
+}
+
+/* ===== RESPONSIVE ===== */
+@media (max-width: 768px) {
+    .ff-instructions-modal__content {
+        grid-template-columns: 1fr;
+    }
+
+    .ff-instructions-modal__detail {
+        min-height: 80px;
+    }
+
+    .ff-instructions-cell--text {
+        min-width: 140px;
+    }
+}
