@@ -1,0 +1,40 @@
+{% set kiz_panel = kiz_panel_payload(brief) %}
+{% set kiz_brief_id = brief.id if brief else None %}
+<div class="ff-kiz-panel"
+     data-kiz-manager
+     data-brief-id="{{ kiz_brief_id or '' }}"
+     data-missing-brief-message="Сначала сохраните черновик заявки"
+     data-initial='{{ kiz_panel.files|tojson }}'
+     data-upload-url="{{ url_for('ff_brief_kiz_upload', brief_id=brief.id) if brief else '' }}"
+     data-delete-url="{{ url_for('ff_brief_kiz_delete', brief_id=brief.id) if brief else '' }}"
+     data-download-template="{{ url_for('ff_brief_kiz_download', brief_id=brief.id, filename='__FILENAME__') if brief else '' }}"
+     data-csrf="{{ csrf_token }}"
+     data-legacy-path="{{ kiz_panel.legacy_path or '' }}"
+     data-max-size="{{ FF_MAX_UPLOAD_MB }}">
+    <div class="ff-kiz-topline" data-kiz-dropzone>
+        <div class="ff-kiz-uploader">
+            <label class="ff-field ff-field-file">
+                <span>Файл PDF</span>
+                <input type="file" multiple accept="application/pdf" data-kiz-input>
+            </label>
+            <button type="button" class="btn btn-primary btn-small" data-kiz-upload>Загрузить КИЗ (PDF)</button>
+        </div>
+        <div class="ff-kiz-meta">
+            <div class="ff-kiz-hint">
+                Загрузите PDF-файлы, которые Fulfillment должен напечатать: КИЗ, штрих-коды, этикетки и т.п. До {{ FF_MAX_UPLOAD_MB }} МБ. Можно выбрать несколько файлов или перетащить.
+            </div>
+            <div class="ff-kiz-status-row">
+                <span class="ff-kiz-empty" data-kiz-empty>Файлы КИЗ не загружены.</span>
+                <span class="ff-kiz-count" data-kiz-count hidden></span>
+                <div class="ff-kiz-legacy" data-kiz-legacy {% if not kiz_panel.legacy_path %}hidden{% endif %}>
+                    <span class="ff-kiz-legacy-label">Ранее загруженные файлы КИЗ</span>
+                    {% if kiz_panel.legacy_path %}
+                        <a href="{{ url_for('ff_brief_kiz_view', brief_id=brief.id) }}" target="_blank" rel="noopener">Скачать архив</a>
+                    {% endif %}
+                </div>
+            </div>
+        </div>
+    </div>
+    <div class="ff-kiz-feedback" data-kiz-feedback role="status" aria-live="polite"></div>
+    <ul class="ff-kiz-list" data-kiz-list></ul>
+</div>

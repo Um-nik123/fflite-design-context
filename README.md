@@ -59,6 +59,44 @@
 
 ---
 
+## КИЗ-флоу
+
+В ветке `kiz-flow-design-context` добавлены реальные prod-экраны движения КИЗ-маркировки от заявки селлера до печати и аудита. Подробный гайд для дизайнера — в `KIZ_FLOW_DESIGN_CONTEXT.md`.
+
+### Templates
+
+| Файл | Зачем дизайнеру | Часть сценария |
+|---|---|---|
+| `templates/ff/brief_form_v2.html` | форма заявки селлера, родитель КИЗ-панели | заявка |
+| `templates/ff/brief_kiz_panel.html` | partial с загрузкой КИЗ-PDF | заявка → загрузка КИЗ |
+| `templates/admin_ff_supply_real_acceptance.html` | реальная приёмка со сканированием | склад → приёмка |
+| `templates/admin_ff_supply_packaging.html` | упаковка с КИЗ-валидацией | склад → упаковка |
+| `templates/ff/print_barcodes.html` | печатные страницы ШК и КИЗ | склад → печать |
+| `templates/admin_ff_flagged_kiz.html` | диагностика и аудит флагнутых КИЗ | пост-фактум аудит |
+
+### CSS
+
+| Файл | Зачем |
+|---|---|
+| `static/css/ff_admin_supply_real_acceptance.css` | стили приёмки |
+| `static/css/ff_admin_packaging.css` | стили упаковки |
+| `static/css/ff_net_chip.css` | мелкий чип сетевого статуса (используется на приёмке/упаковке) |
+| `static/css/ff_briefs_stale_guard.css` | плашка устаревшего черновика заявки |
+
+### JS
+
+| Файл | Зачем |
+|---|---|
+| `static/js/ff_admin_supply_real_acceptance.js` | интерактив приёмки |
+| `static/js/ff_admin_packaging.js` | интерактив упаковки |
+| `static/js/ff_kiz_panel.js` | поведение КИЗ-панели в форме заявки |
+| `static/js/ff_brief_form_v2.js` | основная логика формы заявки |
+| `static/js/ff_briefs_stale_guard.js` | проверка устаревшего черновика |
+| `static/js/ff_net_chip.js` | поведение чипа сетевого статуса |
+| `static/js/ff_ui_sounds.js` | звуковые оповещения сканирования |
+
+---
+
 ## Как читать
 
 Шаблоны написаны на Jinja2 (Flask). Переменные вида `{{ url_for('static', filename='…') }}` и `{% if %}` / `{% for %}` — это не HTML, это серверные вставки. Они не мешают понять вёрстку.

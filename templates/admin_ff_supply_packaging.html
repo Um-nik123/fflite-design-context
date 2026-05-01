@@ -1,0 +1,444 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+    <link rel="shortcut icon" href="/static/favicon.ico?v=v2" />
+    <link rel="apple-touch-icon" sizes="180x180" href="/static/apple-touch-icon.png?v=v2" />
+    <meta name="apple-mobile-web-app-title" content="FF_Lite" />
+    <link rel="manifest" href="/static/site.webmanifest?v=v2" />
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Упаковка — Поставка №{{ supply.supply_number }}</title>
+    <link rel="stylesheet" href="{{ url_for('static', filename='css/styles.css') }}">
+    <link rel="stylesheet" href="{{ url_for('static', filename='css/admin_nav.css') }}">
+    <link rel="stylesheet" href="{{ url_for('static', filename='css/ff_admin_packaging.css') }}">
+    <link rel="stylesheet" href="{{ url_for('static', filename='css/ff_instruction_digest.css') }}">
+    <link rel="stylesheet" href="{{ url_for('static', filename='css/ff_admin_supply_detail.css') }}">
+    <link rel="stylesheet" href="{{ url_for('static', filename='css/ff_net_chip.css') }}">
+</head>
+<body class="ff-pack-page{% if request.args.get('layout_debug') == '1' %} layout-debug{% endif %}">
+{% set admin_nav_active = 'supplies' %}
+{% include 'partials/admin_nav_buttons.html' %}
+
+<div class="ff-pack-shell" data-pack-page>
+    {# ===== HEADER BAR: breadcrumbs + scanner inline ===== #}
+    <header class="ff-pack-header">
+        <a class="ff-pack-back" href="{{ url_for('admin_ff_supply_view', supply_id=supply.id) }}">⟵</a>
+        <span class="ff-pack-supply-num">Поставка №{{ supply.supply_number }} <span class="ff-pack-supply-id">ID: {{ supply.id }}</span></span>
+
+        <div class="ff-pack-scanner-row" data-scanner-panel>
+            <input type="text"
+                   id="ff-pack-scanner-input"
+                   class="ff-pack-scanner-input"
+                   data-scanner-input
+                   placeholder="Сканируйте EAN / GTIN / КИЗ / QR"
+                   autocomplete="off">
+            {% set _cu_staff_id = (current_user.staff_id if current_user else None) %}
+            {% set _cu_is_director = (current_user.is_director if current_user else False) %}
+            {% set _cu_display_name = (current_user.display_name if current_user else '') %}
+            <select id="ff-pack-operator-select"
+                    class="ff-pack-operator-sel{% if not _cu_is_director %} ff-pack-operator-sel--locked{% endif %}"
+                    data-operator-select
+                    {% if not _cu_is_director %}data-operator-locked="1" title="Упаковщик — вы: {{ _cu_display_name }}"{% endif %}>
+                <option value="">Оператор</option>
+                {% for operator in operators %}
+                <option value="{{ operator.id }}" data-operator-label="{{ operator.label }}" data-operator-role="{{ operator.role or '' }}"{% if _cu_staff_id and operator.id == _cu_staff_id %} selected{% endif %}>{{ operator.label }}{% if _cu_staff_id and operator.id == _cu_staff_id %} — вы{% endif %}</option>
+                {% endfor %}
+            </select>
+            {% if current_user %}
+            <span class="ff-pack-current-user" data-current-user-badge title="Вы залогинены в FF-контуре как {{ _cu_display_name }}">👤 {{ _cu_display_name }}{% if _cu_is_director %} (рук-ль){% endif %}</span>
+            {% endif %}
+            <button type="button" class="kiz-help-btn kiz-help-btn--compact" data-kiz-help-open title="Что такое КИЗ и почему бывают ошибки?">
+                <span class="kiz-help-btn__icon">ℹ️</span>
+            </button>
+        </div>
+
+        <div class="ff-pack-header-actions">
+            <button type="button" class="ff-pack-btn ff-pack-btn--sm ff-pack-btn--primary" data-action="box-create" title="Создать локальный короб">+ Короб</button>
+            <button type="button" class="ff-pack-btn ff-pack-btn--sm" data-action="box-import" title="Импорт коробов из WB">Импорт WB</button>
+            <button type="button" class="ff-pack-btn ff-pack-btn--sm" data-action="box-paste" title="Вставить список номеров">Вставить</button>
+            <button type="button" class="ff-pack-btn ff-pack-btn--sm" data-action="box-print" title="Печать ШК коробов">Печать ШК коробов</button>
+            <button type="button" class="ff-pack-btn ff-pack-btn--sm" data-action="export-supply" title="Выгрузка">Выгрузка</button>
+        </div>
+
+        <div class="ff-pack-header-metrics">
+            <span class="ff-pack-metric-chip"><strong data-summary-scans>0</strong> сканов</span>
+            <span class="ff-pack-metric-chip"><strong data-summary-kiz>0</strong> КИЗ</span>
+            <span class="ff-pack-metric-chip"><strong data-summary-positions>0</strong> поз</span>
+            <span class="ff-pack-metric-chip ff-pack-metric-chip--status" data-active-status>—</span>
+            <span class="ff-net-chip ff-net-chip--ok"
+                  data-net-chip
+                  role="status"
+                  aria-live="polite"
+                  title="Как сейчас работает страница">Связь норм, можно работать</span>
+            {# Flagged KIZ indicator - shows when there are suspicious codes #}
+            <span class="ff-pack-flagged-chip" data-flagged-kiz-chip hidden>
+                <span class="ff-pack-flagged-chip__icon">⚠</span>
+                <strong data-flagged-kiz-count>0</strong>
+                <span>на проверке</span>
+                <button type="button" class="ff-pack-flagged-chip__toggle" data-flagged-kiz-toggle aria-label="Подробнее">?</button>
+                <div class="ff-pack-flagged-popover" data-flagged-kiz-popover hidden>
+                    <div class="ff-pack-flagged-popover__header">Коды маркировки на проверке</div>
+                    <p class="ff-pack-flagged-popover__desc">Эти коды сохранены, но требуют внимания. Они не попадут в выгрузку и печать.</p>
+                    <div class="ff-pack-flagged-popover__list" data-flagged-kiz-list></div>
+                </div>
+            </span>
+            {% if decision %}
+            <span class="ff-pack-decision ff-pack-decision--{{ decision.slug }}">{{ decision.status_label }}</span>
+            {% endif %}
+        </div>
+
+        <button type="button"
+                class="ff-pack-btn ff-pack-btn--sm ff-pack-btn--success"
+                data-action="mark-shipped"
+                data-pack-send-mp
+                hidden
+                disabled>
+            Отправить на МП
+        </button>
+    </header>
+
+    {# ===== DONE BANNER (hidden by default) ===== #}
+    <div class="ff-pack-banner ff-pack-banner--success" data-pack-done-banner hidden>
+        <span class="ff-pack-banner__icon">✓</span>
+        <span><strong>Все позиции упакованы.</strong> Можно отправлять на МП.</span>
+        <button type="button" class="ff-pack-banner__close" data-pack-done-close>×</button>
+    </div>
+
+    {# ===== MAIN 2-COLUMN LAYOUT ===== #}
+    <div class="ff-pack-main">
+        {# ----- LEFT SIDEBAR: BOXES ----- #}
+        <aside class="ff-pack-sidebar">
+            <div class="ff-pack-sidebar-head">
+                <div class="ff-pack-sidebar-title">Короба</div>
+                <div class="ff-pack-sidebar-stats">
+                    <span><strong data-box-count-total>0</strong> всего</span>
+                    <span><strong data-box-count-open>0</strong> откр</span>
+                    <span><strong data-box-count-sealed>0</strong> закр</span>
+                </div>
+                <div class="ff-pack-packaging-status" data-pack-status hidden>
+                    <span>✔</span> Упаковка завершена
+                </div>
+            </div>
+            <div class="ff-pack-sidebar-filters">
+                <input type="search" data-box-filter="search" placeholder="Поиск короба..." class="ff-pack-filter-input">
+                <select data-box-filter="status" class="ff-pack-filter-sel">
+                    <option value="">Все</option>
+                    <option value="open">Открыт</option>
+                    <option value="sealed">Закрыт</option>
+                    <option value="active">В работе</option>
+                </select>
+                <select data-box-filter="source" class="ff-pack-filter-sel">
+                    <option value="">Источник</option>
+                    <option value="wb">WB</option>
+                    <option value="local">Локал</option>
+                </select>
+            </div>
+            <div class="ff-pack-box-list" data-boxes-list>
+                <p class="ff-pack-box-empty">Короба ещё не созданы.</p>
+            </div>
+        </aside>
+
+        {# ----- RIGHT WORKSPACE ----- #}
+        <section class="ff-pack-workspace">
+            {# Inline panels for paste/import #}
+            <div class="ff-pack-inline-panels">
+                <div class="ff-pack-inline-panel" data-inline-panel="paste">
+                    <p>Вставьте WB-номера (каждый с новой строки):</p>
+                    <textarea data-paste-input placeholder="WB123456789&#10;WB123456790"></textarea>
+                    <div class="ff-pack-inline-btns">
+                        <button type="button" class="ff-pack-btn ff-pack-btn--sm" data-inline-close="paste">Отмена</button>
+                        <button type="button" class="ff-pack-btn ff-pack-btn--sm ff-pack-btn--primary" data-inline-submit="paste">Добавить</button>
+                    </div>
+                </div>
+                <div class="ff-pack-inline-panel" data-inline-panel="import">
+                    <p>Импорт коробов по поставке {{ supply.supply_number }} через API WB.</p>
+                    <div class="ff-pack-inline-btns">
+                        <button type="button" class="ff-pack-btn ff-pack-btn--sm" data-inline-close="import">Закрыть</button>
+                        <button type="button" class="ff-pack-btn ff-pack-btn--sm ff-pack-btn--primary" data-inline-submit="import">Импортировать</button>
+                    </div>
+                </div>
+            </div>
+
+            {# ===== DISTRIBUTION WIDGET ===== #}
+            {% set distribution_progress = supply.get('distribution_progress', {}) %}
+            {% set distribution_rows = distribution_progress.get('rows', []) if distribution_progress else [] %}
+            {% if distribution_rows %}
+            <div class="ff-pack-distribution" data-distribution-widget>
+                <span class="ff-pack-distribution__label">Сколько нужно в каждый город:</span>
+                {% for row in distribution_rows %}
+                {% if row.warehouse != 'Без склада' %}
+                <span class="ff-pack-distribution__chip" data-warehouse="{{ row.warehouse }}" title="В коробки {{ row.warehouse }} нужно положить {{ row.plan_qty }} шт.">{{ row.warehouse }}: <strong>{{ row.plan_qty }}</strong> шт.</span>
+                {% endif %}
+                {% endfor %}
+            </div>
+            <div class="ff-pack-distribution ff-pack-distribution--packed" data-distribution-packed>
+                <span class="ff-pack-distribution__label">Уже положили:</span>
+                {% for row in distribution_rows %}
+                {% if row.warehouse == 'Без склада' %}
+                <span class="ff-pack-distribution__chip ff-pack-distribution__chip--warn" data-warehouse-packed="{{ row.warehouse }}" title="Эти единицы лежат в коробах, которым не назначен склад. Назначьте склад на коробе или перенесите товар.">{{ row.warehouse }}: <strong>{{ row.packed_ok_qty }}</strong></span>
+                {% elif row.packed_ok_qty >= row.plan_qty and row.plan_qty > 0 %}
+                <span class="ff-pack-distribution__chip ff-pack-distribution__chip--done" data-warehouse-packed="{{ row.warehouse }}" title="Готово! Все {{ row.plan_qty }} шт. для этого склада упакованы.">{{ row.warehouse }}: <strong>{{ row.packed_ok_qty }}</strong> / {{ row.plan_qty }}</span>
+                {% elif row.packed_ok_qty > 0 %}
+                <span class="ff-pack-distribution__chip" data-warehouse-packed="{{ row.warehouse }}" title="Упаковано {{ row.packed_ok_qty }} из {{ row.plan_qty }}. Осталось {{ row.plan_qty - row.packed_ok_qty }} шт.">{{ row.warehouse }}: <strong>{{ row.packed_ok_qty }}</strong> / {{ row.plan_qty }}</span>
+                {% else %}
+                <span class="ff-pack-distribution__chip ff-pack-distribution__chip--empty" data-warehouse-packed="{{ row.warehouse }}" title="Ещё ничего не упаковано для этого склада. Нужно {{ row.plan_qty }} шт.">{{ row.warehouse }}: <strong>0</strong> / {{ row.plan_qty }}</span>
+                {% endif %}
+                {% endfor %}
+            </div>
+            {% endif %}
+
+            {# Instructions digest - original partial with working modal #}
+            {% include 'partials/ff_instruction_digest.html' %}
+
+            {# Feedback line #}
+            <div class="ff-pack-feedback" data-feedback></div>
+
+            {# Table actions bar #}
+            <div class="ff-pack-table-bar">
+                <span class="ff-pack-table-bar__left" data-selection-info>Строки не выбраны.</span>
+                <div class="ff-pack-table-bar__right">
+                    <div class="ff-pack-table-bar__info" data-selection-info-wrap>
+                        <button type="button"
+                                class="ff-pack-btn ff-pack-btn--xs ff-pack-btn--ghost ff-pack-btn--info"
+                                data-selection-info-toggle
+                                aria-label="Справка по удалению строк">i</button>
+                        <div class="ff-pack-info-popover" data-selection-info-popup hidden>
+                            <div class="ff-pack-info-title">Как работать со строками</div>
+                            <ul class="ff-pack-info-list">
+                                <li><strong>Выделить строку</strong> — просто кликни по ней в таблице (она подсветится синим).</li>
+                                <li><strong>Удалить выбранные</strong> — удаляет все выделенные строки целиком со всеми КИЗ.</li>
+                            </ul>
+                            <div class="ff-pack-info-title" style="margin-top:8px;">Кнопки в каждой строке</div>
+                            <ul class="ff-pack-info-list">
+                                <li><strong>Минус 1 шт</strong> — убрать 1 штуку из количества.</li>
+                                <li><strong>Минус КИЗ</strong> — убрать последний отсканированный КИЗ.</li>
+                                <li><strong>Удалить строку</strong> — удалить всю строку целиком.</li>
+                            </ul>
+                        </div>
+                    </div>
+                    <div class="ff-pack-table-bar__btns">
+                        <button type="button" class="ff-pack-btn ff-pack-btn--xs ff-pack-btn--danger" data-selection-action="remove">Удалить выбранные</button>
+                        <button type="button" class="ff-pack-btn ff-pack-btn--xs" data-selection-action="print">Печать</button>
+                        <button type="button" class="ff-pack-btn ff-pack-btn--xs" data-selection-action="print-kiz">Печать ШК+КИЗ</button>
+                        <button type="button" class="ff-pack-btn ff-pack-btn--xs" data-selection-action="move">Перенести</button>
+                    </div>
+                </div>
+            </div>
+
+            {# EAN summary (active box) #}
+            <div class="ff-pack-ean-summary" data-ean-summary>
+                <div class="ff-pack-ean-summary__title">Сводка по ШК</div>
+                <div class="ff-pack-ean-summary__body" data-ean-summary-body>
+                    <div class="ff-pack-ean-summary__empty">Выберите короб слева, чтобы увидеть сводку.</div>
+                </div>
+            </div>
+
+            {# Main table #}
+            <div class="ff-pack-table-wrap">
+                <table class="ff-pack-table" data-entries-table>
+                    <thead>
+                    <tr>
+                        <th>Время</th>
+                        <th>EAN / GTIN</th>
+                        <th>Артикул</th>
+                        <th>Параметры</th>
+                        <th>Кол-во</th>
+                        <th>Статус строки</th>
+                        <th>КИЗ / DataMatrix</th>
+                        <th>#</th>
+                        <th>NM ID</th>
+                        <th>Фото</th>
+                        <th>Наименование</th>
+                        <th>Источник</th>
+                        <th>Оператор</th>
+                        <th>Комментарий</th>
+                        <th>Действия</th>
+                    </tr>
+                    </thead>
+                    <tbody data-entries-body>
+                    <tr class="ff-pack-empty">
+                        <td colspan="15">Выберите короб слева, чтобы начать работу.</td>
+                    </tr>
+                    </tbody>
+                </table>
+            </div>
+
+            {# Log strip #}
+            <ul class="ff-pack-log" data-log-strip>
+                <li>Журнал сканирования появится здесь.</li>
+            </ul>
+        </section>
+    </div>
+</div>
+
+<div class="ff-pack-toast-container" data-toast-container></div>
+
+<!-- Print barcodes modal -->
+<template id="ff-print-modal">
+    <div class="ff-supply__columns-modal" role="dialog" aria-modal="true">
+        <div class="ff-supply__columns-card" style="max-width:560px;">
+            <header class="ff-supply__columns-card-header">
+                <div class="ff-supply__columns-card-info">
+                    <h2>Печать штрих-кодов</h2>
+                </div>
+                <div class="ff-supply__columns-card-actions">
+                    <button type="button" class="ff-supply__modal-close" data-print-close aria-label="Закрыть">&times;</button>
+                </div>
+            </header>
+            <div class="ff-supply__columns-card-body">
+                <div class="ff-print-modal__form">
+                    <div class="ff-print-modal__field">
+                        <span class="ff-print-modal__field-label">
+                            Модель принтера
+                            <span class="ff-print-modal__tip" data-tip="Выберите модель принтера этикеток, который подключён на складе.">?</span>
+                        </span>
+                        <select data-print-field="printer" hidden>
+                            <option value="xprinter_tspl_203">XPrinter XP-420B</option>
+                            <option value="tsc_203">TSC (совместимый)</option>
+                        </select>
+                        <div class="ff-print-modal__cards">
+                            <div class="ff-print-modal__card ff-print-modal__card--active" data-sync-for="printer" data-sync-value="xprinter_tspl_203">
+                                <span class="ff-print-modal__card-name">XPrinter XP-420B</span>
+                            </div>
+                            <div class="ff-print-modal__card" data-sync-for="printer" data-sync-value="tsc_203">
+                                <span class="ff-print-modal__card-name">TSC (совместимый)</span>
+                            </div>
+                        </div>
+                    </div>
+                    <div class="ff-print-modal__field">
+                        <span class="ff-print-modal__field-label">Размер этикетки</span>
+                        <select data-print-field="label" hidden>
+                            <option value="58x40">58 &times; 40 мм</option>
+                            <option value="58x30">58 &times; 30 мм</option>
+                        </select>
+                        <div class="ff-print-modal__cards">
+                            <div class="ff-print-modal__card ff-print-modal__card--active" data-sync-for="label" data-sync-value="58x40">
+                                <span class="ff-print-modal__card-size">58 &times; 40</span>
+                                <span class="ff-print-modal__card-unit">мм</span>
+                            </div>
+                            <div class="ff-print-modal__card" data-sync-for="label" data-sync-value="58x30">
+                                <span class="ff-print-modal__card-size">58 &times; 30</span>
+                                <span class="ff-print-modal__card-unit">мм</span>
+                            </div>
+                        </div>
+                    </div>
+                    <select data-print-field="format" hidden>
+                        <option value="auto">Авто</option>
+                        <option value="ean13">EAN-13</option>
+                        <option value="code128">Code-128</option>
+                    </select>
+                    <div class="ff-print-modal__field ff-print-modal__field--readonly">
+                        <span class="ff-print-modal__field-label">Тип штрих-кода</span>
+                        <span class="ff-print-modal__field-value">Авто (определяется по длине кода)</span>
+                    </div>
+                    <fieldset class="ff-print-modal__fieldset">
+                        <legend class="ff-print-modal__field-label">Способ печати</legend>
+                        <label class="ff-print-modal__radio">
+                            <input type="radio" name="print-mode" value="browser" checked>
+                            <span>Посмотреть и напечатать</span>
+                            <span class="ff-print-modal__tip" data-tip="Откроется страница с этикетками в браузере. Посмотрите результат и нажмите Ctrl+P для печати на обычном или термо-принтере.">?</span>
+                        </label>
+                        <label class="ff-print-modal__radio" style="opacity:0.5;">
+                            <input type="radio" name="print-mode" value="tspl_file">
+                            <span>Скачать TSPL-файл</span>
+                            <span style="color:#888; font-size:11px;">(служебный формат, не PDF)</span>
+                            <span class="ff-print-modal__tip" data-tip="Скачается файл с командами для термопринтера (.tspl). Это НЕ PDF и НЕ картинка. Файл нужно отправить на принтер через специальную программу (TSC Diagnostic Tool, BarTender и т.п.). Если вы не знаете что это — используйте первый вариант.">?</span>
+                        </label>
+                        <label class="ff-print-modal__radio" style="opacity:0.5;">
+                            <input type="radio" name="print-mode" value="tspl_send">
+                            <span>Отправить на термопринтер напрямую</span>
+                            <span style="color:#888; font-size:11px;">(нужна настройка)</span>
+                            <span class="ff-print-modal__tip" data-tip="Этикетки будут отправлены на термопринтер напрямую по сети. Требуется: термопринтер подключён, IP настроен в параметрах склада. Если не настроено — используйте первый вариант.">?</span>
+                        </label>
+                        <div data-tspl-warning style="display:none; color:#a00; font-size:12px; margin-top:4px;">Термопринтер не подключён. Используйте первый вариант — «Посмотреть и напечатать».</div>
+                    </fieldset>
+                    <label data-print-warehouse-wrap class="ff-print-modal__check">
+                        <input type="checkbox" data-print-warehouse>
+                        <span>Печатать склад назначения</span>
+                    </label>
+                    <p class="ff-print-modal__hint">Совет: для печати используйте первый вариант. В окне печати браузера выберите масштаб 100% и уберите поля страницы.</p>
+                </div>
+            </div>
+            <footer class="ff-supply__columns-card-footer">
+                <button type="button" class="ff-supply__btn-secondary" data-print-cancel>Отмена</button>
+                <button type="button" class="ff-supply__btn-primary" data-print-confirm>Печатать</button>
+            </footer>
+        </div>
+    </div>
+</template>
+
+<!-- Sync radio cards ↔ hidden selects in print modal -->
+<script>
+(function() {
+    function syncCardsFromSelects(form) {
+        form.querySelectorAll('.ff-print-modal__cards').forEach(function(group) {
+            var cards = group.querySelectorAll('[data-sync-for]');
+            if (!cards.length) return;
+            var selName = cards[0].getAttribute('data-sync-for');
+            var sel = form.querySelector('[data-print-field="' + selName + '"]');
+            if (!sel) return;
+            cards.forEach(function(c) {
+                c.classList.toggle('ff-print-modal__card--active',
+                    c.getAttribute('data-sync-value') === sel.value);
+            });
+        });
+    }
+    document.addEventListener('click', function(e) {
+        var card = e.target.closest('[data-sync-for]');
+        if (!card) return;
+        var form = card.closest('.ff-print-modal__form');
+        if (!form) return;
+        var selName = card.getAttribute('data-sync-for');
+        var value = card.getAttribute('data-sync-value');
+        var sel = form.querySelector('[data-print-field="' + selName + '"]');
+        if (sel) {
+            sel.value = value;
+            sel.dispatchEvent(new Event('change', { bubbles: true }));
+        }
+        card.closest('.ff-print-modal__cards').querySelectorAll('[data-sync-for]').forEach(function(c) {
+            c.classList.remove('ff-print-modal__card--active');
+        });
+        card.classList.add('ff-print-modal__card--active');
+    });
+    var obs = new MutationObserver(function(mutations) {
+        for (var i = 0; i < mutations.length; i++) {
+            for (var j = 0; j < mutations[i].addedNodes.length; j++) {
+                var node = mutations[i].addedNodes[j];
+                if (node.nodeType !== 1) continue;
+                var form = node.querySelector && node.querySelector('.ff-print-modal__form');
+                if (form) setTimeout(function() { syncCardsFromSelects(form); }, 0);
+            }
+        }
+    });
+    obs.observe(document.body, { childList: true, subtree: true });
+})();
+</script>
+
+<script>
+    window.csrfToken = "{{ csrf_token }}";
+    window.ffSupplyDetail = {{ supply | tojson }};
+    window.ffOperators = {{ operators | tojson }};
+    window.ffDecision = {{ decision | tojson }};
+    window.ffPrinterConfig = {{ (printer_config or {'send_enabled': False, 'host': '', 'port': 9100, 'dialect': 'tspl'}) | tojson }};
+</script>
+<script src="{{ url_for('static', filename='js/ff_instruction_digest.js') }}" defer></script>
+<script src="{{ url_for('static', filename='js/ff_ui_sounds.js') }}" defer></script>
+<script src="{{ url_for('static', filename='js/ff_net_chip.js') }}" defer></script>
+<script src="{{ url_for('static', filename='js/ff_admin_packaging.js') }}?v=20260313d" defer></script>
+
+<div id="ff-photo-modal" class="ff-photo-modal" hidden>
+    <div class="ff-photo-modal__content">
+        <button type="button" class="ff-photo-modal__close" aria-label="Закрыть">×</button>
+        <img src="" alt="Фото товара" id="ff-photo-modal-img">
+    </div>
+</div>
+
+<div id="ff-photo-hover-preview" class="ff-photo-hover-preview" hidden>
+    <img src="" alt="Превью">
+</div>
+
+{% include 'partials/kiz_help_modal.html' %}
+    <link rel="stylesheet" href="/static/css/cookie_consent.css">
+    <script src="/static/js/cookie_consent.js" defer></script>
+</body>
+</html>
