@@ -1,0 +1,449 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Дизайн-пакет · Упаковка по направлениям · Fulfillment Lite</title>
+<style>
+  :root{
+    --bg:#f4f6f9; --card:#fff; --ink:#1d2430; --muted:#6b7686; --line:#e3e8ef;
+    --brand:#2f6fed; --brand-soft:#eaf1ff; --ok:#1e9e63; --ok-soft:#e6f6ee;
+    --warn:#c9851b; --warn-soft:#fdf3e0; --bad:#d04545; --bad-soft:#fbeaea;
+    --lock:#8a93a3; --lock-soft:#eef0f3; --radius:12px; --shadow:0 1px 3px rgba(20,30,50,.08);
+  }
+  *{box-sizing:border-box}
+  body{margin:0;font-family:-apple-system,Segoe UI,Roboto,"Helvetica Neue",Arial,sans-serif;
+    background:var(--bg);color:var(--ink);line-height:1.5;font-size:15px}
+  .wrap{max-width:1080px;margin:0 auto;padding:28px 20px 80px}
+  h1{font-size:26px;margin:0 0 4px}
+  h2{font-size:20px;margin:38px 0 12px;padding-top:14px;border-top:2px solid var(--line)}
+  h3{font-size:16px;margin:20px 0 8px}
+  p{margin:8px 0}
+  .lead{color:var(--muted);font-size:15px;margin-top:0}
+  code{background:#eef1f5;padding:1px 6px;border-radius:5px;font-size:13px;font-family:ui-monospace,Menlo,Consolas,monospace}
+  .doc-meta{font-size:13px;color:var(--muted);margin-bottom:18px}
+  .card{background:var(--card);border:1px solid var(--line);border-radius:var(--radius);
+    box-shadow:var(--shadow);padding:18px;margin:14px 0}
+  .grid{display:grid;gap:14px}
+  .g2{grid-template-columns:1fr 1fr}
+  .g3{grid-template-columns:repeat(3,1fr)}
+  @media(max-width:780px){.g2,.g3{grid-template-columns:1fr}}
+  .muted{color:var(--muted)}
+  .small{font-size:13px}
+  /* chips / badges */
+  .chip{display:inline-flex;align-items:center;gap:6px;padding:4px 10px;border-radius:20px;
+    font-size:13px;font-weight:600;background:var(--brand-soft);color:var(--brand)}
+  .b{display:inline-block;padding:2px 9px;border-radius:20px;font-size:12px;font-weight:700}
+  .b.ok{background:var(--ok-soft);color:var(--ok)}
+  .b.warn{background:var(--warn-soft);color:var(--warn)}
+  .b.bad{background:var(--bad-soft);color:var(--bad)}
+  .b.lock{background:var(--lock-soft);color:var(--lock)}
+  .b.neutral{background:#eef1f5;color:var(--muted)}
+  /* metric tiles */
+  .metrics{display:flex;flex-wrap:wrap;gap:10px}
+  .metric{background:#fff;border:1px solid var(--line);border-radius:10px;padding:10px 14px;min-width:120px}
+  .metric .n{font-size:24px;font-weight:800;line-height:1}
+  .metric .l{font-size:12px;color:var(--muted);margin-top:4px}
+  .metric.big .n{font-size:30px}
+  .metric.ok .n{color:var(--ok)} .metric.warn .n{color:var(--warn)} .metric.bad .n{color:var(--bad)}
+  /* warning banners */
+  .banner{border-radius:10px;padding:12px 14px;display:flex;gap:10px;align-items:flex-start;margin:10px 0}
+  .banner .ico{font-size:18px;line-height:1.3}
+  .banner.warn{background:var(--warn-soft);border:1px solid #f0d28a;color:#7a5410}
+  .banner.bad{background:var(--bad-soft);border:1px solid #f0b3b3;color:#8a2b2b}
+  .banner.info{background:var(--brand-soft);border:1px solid #c5d8ff;color:#234a9e}
+  .banner.empty{background:#f7f9fc;border:1px dashed #cfd7e3;color:var(--muted)}
+  /* tables */
+  table{width:100%;border-collapse:collapse;font-size:14px;background:#fff}
+  th,td{text-align:left;padding:9px 10px;border-bottom:1px solid var(--line)}
+  th{font-size:12px;text-transform:uppercase;letter-spacing:.03em;color:var(--muted);font-weight:700}
+  td.num,th.num{text-align:right;font-variant-numeric:tabular-nums}
+  tr.row-bad td{background:#fcf1f1}
+  tr.row-locked td{color:var(--lock)}
+  /* box list */
+  .boxlist{display:grid;gap:10px}
+  .box{border:1px solid var(--line);border-radius:10px;padding:11px 13px;display:flex;
+    justify-content:space-between;align-items:center;background:#fff}
+  .box .codes{display:flex;flex-direction:column}
+  .box .human{font-weight:700;font-size:15px}
+  .box .sys{font-size:12px;color:var(--muted);font-family:ui-monospace,monospace;margin-top:2px}
+  .box.locked{background:var(--lock-soft)}
+  .box.nodir{border-color:#f0d28a;background:var(--warn-soft)}
+  /* toggle (visual only) */
+  .toggle{display:inline-flex;border:1px solid var(--line);border-radius:10px;overflow:hidden;background:#fff}
+  .toggle .seg{padding:9px 18px;font-weight:600;font-size:14px;cursor:default;color:var(--muted)}
+  .toggle .seg.active{background:var(--brand);color:#fff}
+  /* selector */
+  .selector{display:inline-flex;align-items:center;gap:8px;border:1px solid var(--line);
+    border-radius:10px;padding:6px 12px;background:#fff;font-weight:600}
+  .selector .pin{color:var(--brand)}
+  /* screen frame */
+  .screen{background:#eef1f6;border:1px solid var(--line);border-radius:14px;padding:16px}
+  .screen .topbar{display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:10px;margin-bottom:12px}
+  .pill-wh{display:inline-flex;gap:6px;align-items:center;padding:5px 11px;border-radius:20px;font-size:13px;
+    font-weight:600;background:#fff;border:1px solid var(--line);margin:3px 4px 0 0}
+  .pill-wh.done{background:var(--ok-soft);color:var(--ok);border-color:#bfe6cf}
+  .pill-wh.part{background:#fff;color:var(--ink)}
+  .pill-wh.empty{background:#f7f9fc;color:var(--muted)}
+  .pill-wh.nodir{background:var(--warn-soft);color:#7a5410;border-color:#f0d28a}
+  .danger-block{border:2px solid #e7a3a3;background:#fdf0f0;border-radius:12px;padding:16px 18px}
+  .danger-block h3{color:#a32626;margin-top:0}
+  .danger-block li{margin:6px 0}
+  .ok-block{border:2px solid #a8dcc0;background:#eef9f2;border-radius:12px;padding:16px 18px}
+  .legend{display:flex;flex-wrap:wrap;gap:8px;margin:8px 0}
+  .appendix{background:#1f2733;color:#dfe6f0;border-radius:12px;padding:18px;font-size:14px}
+  .appendix code{background:#33405200;color:#9ec7ff;padding:0}
+  .appendix h2{border-top-color:#3a475a;color:#fff}
+  .appendix table{background:transparent;color:#dfe6f0}
+  .appendix th,.appendix td{border-bottom:1px solid #3a475a}
+  .appendix th{color:#9fb0c7}
+  .tag{display:inline-block;font-size:11px;font-weight:700;letter-spacing:.04em;text-transform:uppercase;
+    color:var(--brand);background:var(--brand-soft);padding:2px 8px;border-radius:6px;margin-bottom:6px}
+  .note{font-size:13px;color:var(--muted);font-style:italic}
+  ul.tight{margin:6px 0;padding-left:20px} ul.tight li{margin:3px 0}
+  .arrow{color:var(--muted);margin:0 6px}
+</style>
+</head>
+<body>
+<div class="wrap">
+
+  <span class="tag">Design handoff · только для дизайнера</span>
+  <h1>Упаковка по направлениям</h1>
+  <p class="lead">Дизайн-пакет к экрану упаковки поставки Fulfillment Lite. Это не финальный интерфейс,
+  а бриф для дизайнера: проблема, текущий экран, предлагаемый режим, состояния, ограничения и тестовые данные.</p>
+  <div class="doc-meta">
+    Экран в продукте: <code>/admin/ff/supplies/&lt;id&gt;/packaging</code> ·
+    Связано: REVIEWS/232 (план), REVIEWS/233 (Phase 0 — надёжное назначение направления) ·
+    Бэкенд под это уже частично готов (см. техприложение внизу).
+  </div>
+
+  <div class="banner info">
+    <span class="ico">🎯</span>
+    <div><b>Главная задача дизайна:</b> помочь упаковщику паковать <b>одно направление за раз</b>, не теряясь
+    среди 8–9 городов, и <b>не сломать</b> текущий привычный режим упаковки всей поставки.</div>
+  </div>
+
+  <!-- 1. PROBLEM -->
+  <h2>1. Бизнес-проблема простыми словами</h2>
+  <div class="card">
+    <p>Поставка часто едет не в один город, а сразу в несколько складов маркетплейса: <b>Коледино, Тула, Казань…</b>
+    Упаковщик физически собирает <b>не всю поставку целиком</b>, а конкретное направление — например, сегодня только Коледино.</p>
+    <p>Сейчас на экране общий счётчик: <b>«упаковано 50 из 100»</b>. Когда направлений 8–9, он почти бесполезен:
+    человек не понимает, <b>закрыто ли именно Коледино</b>. Общий прогресс ≠ прогресс по направлению, и упаковщик ошибается.</p>
+    <p><b>Что упаковщик должен видеть в режиме направления:</b></p>
+    <ul class="tight">
+      <li>я сейчас пакую <b>Коледино</b>;</li>
+      <li>по Коледино <b>нужно 80</b>, <b>упаковано 55</b>, <b>осталось 25</b>;</li>
+      <li>вот товары (SKU), которых <b>не хватает именно в Коледино</b>;</li>
+      <li>вот <b>короба именно Коледино</b>;</li>
+      <li>вот <b>короба без направления</b> — их надо разобрать, они не считаются ни в один город.</li>
+    </ul>
+  </div>
+
+  <!-- 2. CURRENT STATE -->
+  <h2>2. Текущее состояние экрана (как сейчас)</h2>
+  <p class="muted small">Упрощённая зарисовка реального экрана: верхние счётчики, две плашки распределения, список коробов с выбором склада, скан-поток.</p>
+  <div class="screen">
+    <div class="topbar">
+      <div><b>Поставка №318</b> <span class="muted small">· WB · упаковка</span></div>
+      <div class="metrics">
+        <div class="metric"><div class="n">50</div><div class="l">сканов</div></div>
+        <div class="metric"><div class="n">12</div><div class="l">КИЗ</div></div>
+        <div class="metric"><div class="n">7</div><div class="l">позиций</div></div>
+      </div>
+    </div>
+
+    <div class="card" style="margin:0 0 12px">
+      <div class="small muted" style="margin-bottom:6px">Сколько нужно в каждый город:</div>
+      <div>
+        <span class="pill-wh">Коледино: <b>&nbsp;80</b> шт.</span>
+        <span class="pill-wh">Тула: <b>&nbsp;15</b> шт.</span>
+        <span class="pill-wh">Казань: <b>&nbsp;5</b> шт.</span>
+      </div>
+      <div class="small muted" style="margin:10px 0 6px">Уже положили:</div>
+      <div>
+        <span class="pill-wh part">Коледино: <b>&nbsp;55</b> / 80</span>
+        <span class="pill-wh empty">Тула: <b>&nbsp;0</b> / 15</span>
+        <span class="pill-wh part">Казань: <b>&nbsp;3</b> / 5</span>
+        <span class="pill-wh nodir">Без склада: <b>&nbsp;6</b></span>
+      </div>
+    </div>
+
+    <div class="grid g2">
+      <div class="card" style="margin:0">
+        <div class="small muted" style="margin-bottom:8px">Короба (все вперемешку)</div>
+        <div class="boxlist">
+          <div class="box"><div class="codes"><span class="human">LOCAL_001</span><span class="sys">Коледино</span></div><span class="b neutral">открыт</span></div>
+          <div class="box"><div class="codes"><span class="human">LOCAL_003</span><span class="sys">Тула</span></div><span class="b neutral">открыт</span></div>
+          <div class="box nodir"><div class="codes"><span class="human">LOCAL_004</span><span class="sys">— без склада —</span></div><span class="b warn">разобрать</span></div>
+        </div>
+      </div>
+      <div class="card" style="margin:0">
+        <div class="small muted" style="margin-bottom:8px">Скан-поток</div>
+        <div style="border:1px dashed var(--line);border-radius:8px;padding:10px;background:#fafbfd" class="small">
+          <div>📷 Отсканируйте товар или короб…</div>
+          <div class="muted" style="margin-top:8px">Последний скан: <code>2000000000001</code> → LOCAL_001</div>
+        </div>
+        <div class="small muted" style="margin-top:8px">У каждого короба есть выпадающий список «склад назначения».</div>
+      </div>
+    </div>
+
+    <div class="banner bad" style="margin-top:12px">
+      <span class="ico">⚠️</span>
+      <div><b>Где упаковщик теряется сейчас:</b> вверху «упаковано 50/100», но при 8–9 направлениях непонятно,
+      закрыто ли Коледино. Короба всех городов в одном списке. «Без склада: 6» легко пропустить.
+      Нет фокуса на одном направлении.</div>
+    </div>
+  </div>
+
+  <!-- 3. PROPOSED MODE -->
+  <h2>3. Предлагаемый режим «По направлению»</h2>
+  <div class="card">
+    <div style="display:flex;gap:14px;flex-wrap:wrap;align-items:center;margin-bottom:6px">
+      <span class="muted small">Режим экрана:</span>
+      <div class="toggle">
+        <span class="seg">Вся поставка</span>
+        <span class="seg active">По направлению</span>
+      </div>
+      <span class="selector">Направление: <span class="pin">📍</span> <b>Коледино</b> ▾</span>
+    </div>
+    <p class="note">«Вся поставка» — текущий привычный режим (по умолчанию). «По направлению» — новый фокус-режим. Переключение не теряет данные.</p>
+  </div>
+
+  <div class="screen">
+    <div class="topbar">
+      <div style="font-size:22px;font-weight:800">Пакуем: Коледино</div>
+      <div class="metrics">
+        <div class="metric big"><div class="n">80</div><div class="l">нужно в Коледино</div></div>
+        <div class="metric big ok"><div class="n">55</div><div class="l">упаковано</div></div>
+        <div class="metric big warn"><div class="n">25</div><div class="l">осталось</div></div>
+      </div>
+    </div>
+
+    <div class="banner warn">
+      <span class="ico">📦</span>
+      <div><b>2 короба без направления</b> (LOCAL_004 и ещё 1). Они <b>не входят</b> в прогресс Коледино.
+      Назначьте им склад или разберите.</div>
+    </div>
+
+    <h3 style="margin-top:6px">Товары по направлению Коледино — нужно / упаковано / осталось</h3>
+    <table>
+      <thead>
+        <tr><th>Товар</th><th>Артикул</th><th>Баркод</th><th class="num">Нужно</th><th class="num">Упаковано</th><th class="num">Осталось</th><th>Статус</th></tr>
+      </thead>
+      <tbody>
+        <tr><td>Вешалки бархатные 20 шт</td><td>VSH-20</td><td>2000000000001</td><td class="num">40</td><td class="num">40</td><td class="num">0</td><td><span class="b ok">готово</span></td></tr>
+        <tr class="row-bad"><td>Коврик для животных mini</td><td>KOV-MINI</td><td>2000000000002</td><td class="num">25</td><td class="num">10</td><td class="num">15</td><td><span class="b bad">не хватает 15</span></td></tr>
+        <tr class="row-bad"><td>Намордник размер M</td><td>NAM-M</td><td>2000000000003</td><td class="num">15</td><td class="num">5</td><td class="num">10</td><td><span class="b bad">не хватает 10</span></td></tr>
+        <tr><td>Пуходёрка</td><td>PUH-01</td><td>2000000000004</td><td class="num">0</td><td class="num">2</td><td class="num">0</td><td><span class="b warn">перебор +2</span></td></tr>
+      </tbody>
+    </table>
+    <p class="note">⚠️ Важно: даже если суммарно по направлению «55 из 80», расхождение спрятано <b>по товарам</b>.
+    Дизайн обязан показывать SKU-уровень, а не только общий итог (см. состояние «SKU mismatch» ниже).</p>
+
+    <h3>Короба направления Коледино</h3>
+    <div class="boxlist">
+      <div class="box">
+        <div class="codes"><span class="human">Коледино · короб 1</span><span class="sys">системный код: LOCAL_001</span></div>
+        <span class="b neutral">открыт · 40 шт</span>
+      </div>
+      <div class="box">
+        <div class="codes"><span class="human">Коледино · короб 2</span><span class="sys">системный код: LOCAL_002</span></div>
+        <span class="b neutral">открыт · 15 шт</span>
+      </div>
+      <div class="box locked">
+        <div class="codes"><span class="human">Коледино · короб 3</span><span class="sys">системный код: LOCAL_005</span></div>
+        <span class="b lock">🔒 закрыт · направление не меняется</span>
+      </div>
+    </div>
+    <div class="banner info" style="margin-top:12px">
+      <span class="ico">🔢</span>
+      <div><b>Два номера у короба, оба видны.</b> «Коледино · короб 1» — человеческий display-номер для удобства
+      и ручной заводки в кабинет маркетплейса. <code>LOCAL_001</code> — системный код, <b>он не меняется и не прячется</b>.</div>
+    </div>
+  </div>
+
+  <!-- 4. STATES -->
+  <h2>4. Пустые состояния и ошибки (обязательно нарисовать)</h2>
+
+  <div class="grid g2">
+    <div class="card">
+      <h3>4.1 Нет утверждённого распределения</h3>
+      <div class="banner empty"><span class="ico">🗂️</span>
+        <div>Распределение по направлениям не задано. Покажите факт по коробам, но <b>не считайте «осталось/готово»</b>.</div>
+      </div>
+      <p class="note">Плашки не должны «исчезать» в пустоту — нужен понятный текст, а не белое место.</p>
+    </div>
+
+    <div class="card">
+      <h3>4.2 Есть короба без склада</h3>
+      <div class="banner warn"><span class="ico">⚠️</span>
+        <div><b>2 короба без направления:</b> LOCAL_004, LOCAL_006. Они не попадут в прогресс Коледино/Тулы/Казани.</div>
+      </div>
+      <div class="boxlist">
+        <div class="box nodir"><div class="codes"><span class="human">LOCAL_004</span><span class="sys">— без склада —</span></div><span class="b warn">назначить склад</span></div>
+        <div class="box nodir"><div class="codes"><span class="human">LOCAL_006</span><span class="sys">— без склада —</span></div><span class="b warn">назначить склад</span></div>
+      </div>
+    </div>
+
+    <div class="card">
+      <h3>4.3 Направление выбрано, но пусто</h3>
+      <div style="font-size:18px;font-weight:800;margin-bottom:6px">Пакуем: Казань</div>
+      <div class="metrics">
+        <div class="metric"><div class="n">5</div><div class="l">нужно</div></div>
+        <div class="metric"><div class="n">0</div><div class="l">упаковано</div></div>
+        <div class="metric warn"><div class="n">5</div><div class="l">осталось</div></div>
+      </div>
+      <div class="banner empty" style="margin-top:10px"><span class="ico">📭</span>
+        <div>По Казани ещё ничего не упаковано. Отсканируйте товар в короб этого направления.</div>
+      </div>
+    </div>
+
+    <div class="card">
+      <h3>4.4 SKU mismatch (главная ловушка)</h3>
+      <p class="small">Итог по направлению выглядит как «8 / 8», но по товарам состав неверный.</p>
+      <table>
+        <thead><tr><th>Товар</th><th class="num">Нужно</th><th class="num">Упак.</th><th>Статус</th></tr></thead>
+        <tbody>
+          <tr class="row-bad"><td>Намордник M</td><td class="num">5</td><td class="num">0</td><td><span class="b bad">не хватает 5</span></td></tr>
+          <tr><td>Пуходёрка</td><td class="num">3</td><td class="num">8</td><td><span class="b warn">перебор +5</span></td></tr>
+        </tbody>
+      </table>
+      <div class="banner bad" style="margin-top:8px"><span class="ico">🚫</span>
+        <div>Нельзя показывать зелёную «8/8». Сумма сошлась, но <b>товары не те</b> — UI обязан подсветить SKU-проблему.</div>
+      </div>
+    </div>
+
+    <div class="card">
+      <h3>4.5 Закрытый короб</h3>
+      <div class="box locked">
+        <div class="codes"><span class="human">Коледино · короб 3</span><span class="sys">системный код: LOCAL_005</span></div>
+        <span class="b lock">🔒 закрыт</span>
+      </div>
+      <div class="banner info" style="margin-top:10px"><span class="ico">🔒</span>
+        <div>У закрытого короба направление <b>заблокировано</b> (селектор склада недоступен/серый). Чтобы сменить — короб надо открыть.</div>
+      </div>
+      <p class="note">Технически это уже защищено на бэкенде (Phase 0): попытка сменить склад закрытого короба отклоняется.</p>
+    </div>
+
+    <div class="card">
+      <h3>Легенда статусов</h3>
+      <div class="legend">
+        <span class="b ok">готово</span>
+        <span class="b bad">не хватает</span>
+        <span class="b warn">перебор</span>
+        <span class="b warn">без направления</span>
+        <span class="b lock">закрыт</span>
+        <span class="b neutral">открыт</span>
+      </div>
+      <p class="note">Цвета — ориентир, дизайнер может уточнить палитру в рамках стиля продукта.</p>
+    </div>
+  </div>
+
+  <!-- 5. EXPORT -->
+  <h2>5. Экспорт (выгрузка)</h2>
+  <div class="card">
+    <p>Нужно предусмотреть два варианта выгрузки:</p>
+    <ul class="tight">
+      <li><b>По всей поставке</b> — как сейчас (ничего не ломаем).</li>
+      <li><b>С группировкой по направлению</b> — новый вариант.</li>
+    </ul>
+    <p>В новом экспорте, на каждый короб/строку:</p>
+    <table>
+      <thead><tr><th>Направление</th><th>Номер в направлении</th><th>Системный код</th><th>Товар / баркод</th><th class="num">Кол-во</th></tr></thead>
+      <tbody>
+        <tr><td>Коледино</td><td>короб 1</td><td><code>LOCAL_001</code></td><td>Вешалки · 2000000000001</td><td class="num">40</td></tr>
+        <tr><td>Коледино</td><td>короб 2</td><td><code>LOCAL_002</code></td><td>Коврик mini · 2000000000002</td><td class="num">10</td></tr>
+        <tr><td>Тула</td><td>короб 1</td><td><code>LOCAL_003</code></td><td>Намордник M · 2000000000003</td><td class="num">15</td></tr>
+      </tbody>
+    </table>
+    <div class="banner info" style="margin-top:10px"><span class="ico">ℹ️</span>
+      <div><code>LOCAL_001</code> остаётся системным кодом короба. «Короб 1 в Коледино» — только человеческий display-номер
+      (отдельная колонка). Это две разные сущности, обе в выгрузке.</div>
+    </div>
+  </div>
+
+  <!-- 6. DO NOT -->
+  <h2>6. Что дизайнеру делать НЕЛЬЗЯ</h2>
+  <div class="danger-block">
+    <h3>🚫 Жёсткие запреты (нарушение ломает рабочий процесс склада или интеграцию)</h3>
+    <ul class="tight">
+      <li>Нельзя <b>заменять</b> <code>LOCAL_001</code> на «Короб 1». Display-номер — <b>в дополнение</b>, не вместо.</li>
+      <li>Нельзя <b>скрывать</b> системный код короба — на него завязаны печать ШК и выгрузка в кабинет.</li>
+      <li>Нельзя <b>смешивать</b> общий прогресс поставки и прогресс направления в одно число.</li>
+      <li>Нельзя делать <b>«Без склада» незаметным</b> — это источник ошибок, он должен бросаться в глаза.</li>
+      <li>Нельзя оставлять упаковщика в неведении, <b>какое направление сейчас активно</b> — крупный заголовок обязателен.</li>
+      <li>Нельзя ломать <b>текущий общий режим</b> «Вся поставка» — он по умолчанию и должен работать как раньше.</li>
+      <li>Нельзя показывать зелёную «8/8», если <b>SKU-состав</b> не совпал.</li>
+    </ul>
+  </div>
+
+  <div class="ok-block" style="margin-top:14px">
+    <h3 style="color:#1e7a4d;margin-top:0">✅ Что хорошо</h3>
+    <ul class="tight">
+      <li>Крупный «Пакуем: Коледино» + нужно/упаковано/осталось.</li>
+      <li>SKU-таблица с понятными статусами (готово / не хватает / перебор).</li>
+      <li>Заметный warning про короба без направления.</li>
+      <li>Оба номера короба видны и подписаны (человеческий + системный).</li>
+      <li>Заблокированный селектор склада у закрытого короба.</li>
+    </ul>
+  </div>
+
+  <!-- 7. FAKE DATA -->
+  <h2>7. Тестовые данные для макета</h2>
+  <div class="grid g2">
+    <div class="card">
+      <h3>Направления</h3>
+      <ul class="tight"><li>Коледино</li><li>Тула</li><li>Казань</li><li>Без склада (PACK)</li></ul>
+    </div>
+    <div class="card">
+      <h3>Короба</h3>
+      <table>
+        <thead><tr><th>Системный код</th><th>Направление</th><th>Состояние</th></tr></thead>
+        <tbody>
+          <tr><td><code>LOCAL_001</code></td><td>Коледино</td><td><span class="b neutral">открыт</span></td></tr>
+          <tr><td><code>LOCAL_002</code></td><td>Коледино</td><td><span class="b neutral">открыт</span></td></tr>
+          <tr><td><code>LOCAL_003</code></td><td>Тула</td><td><span class="b neutral">открыт</span></td></tr>
+          <tr><td><code>LOCAL_004</code></td><td>Без склада</td><td><span class="b warn">разобрать</span></td></tr>
+          <tr class="row-locked"><td><code>LOCAL_005</code></td><td>Коледино</td><td><span class="b lock">🔒 закрыт</span></td></tr>
+        </tbody>
+      </table>
+    </div>
+  </div>
+  <div class="card">
+    <h3>Товары и статусы</h3>
+    <table>
+      <thead><tr><th>Товар</th><th>Артикул</th><th>Баркод</th><th>Демо-статус</th></tr></thead>
+      <tbody>
+        <tr><td>Вешалки бархатные 20 шт</td><td>VSH-20</td><td>2000000000001</td><td><span class="b ok">готово</span></td></tr>
+        <tr><td>Коврик для животных mini</td><td>KOV-MINI</td><td>2000000000002</td><td><span class="b bad">не хватает</span></td></tr>
+        <tr><td>Намордник размер M</td><td>NAM-M</td><td>2000000000003</td><td><span class="b bad">не хватает</span></td></tr>
+        <tr><td>Пуходёрка</td><td>PUH-01</td><td>2000000000004</td><td><span class="b warn">перебор</span></td></tr>
+      </tbody>
+    </table>
+    <p class="note">Эти данные — только для макета. Реальная demo-среда для съёмки/проверки: Marvel demo (FF org 34).</p>
+  </div>
+
+  <!-- 8. TECH APPENDIX -->
+  <div class="appendix">
+    <h2 style="margin-top:0">8. Техническое приложение (для разработчика, не для дизайнера)</h2>
+    <p>Что уже есть на бэкенде под этот экран — чтобы дизайн опирался на реальные данные, а не на фантазию:</p>
+    <table>
+      <tbody>
+        <tr><td><b>Направление короба</b></td><td>хранится в <code>ff_boxes.target_warehouse</code> (нет склада = <code>PACK</code> → «Без склада»).</td></tr>
+        <tr><td><b>План по направлению</b></td><td><code>ff_distribution_version_items.distribution_json</code> = {«Коледино»: 80, …} (утверждённая версия).</td></tr>
+        <tr><td><b>Факт по направлению</b></td><td>считается из <code>ff_scans → ff_boxes.target_warehouse</code> (per товар × направление). Уже реализован helper <code>_packed_by_item_warehouse_for_brief</code>.</td></tr>
+        <tr><td><b>Единый счётчик «упаковано»</b></td><td>одна формула на всём экране (задача 227). Прогресс направления — её разложение, не отдельное число.</td></tr>
+        <tr><td><b>Системный код короба</b></td><td><code>wb_box_code</code> (<code>LOCAL_001</code>) — <b>не меняем, не прячем</b>.</td></tr>
+        <tr><td><b>Display-номер в направлении</b></td><td>вычисляется на сервере (порядок коробов внутри направления), нигде не хранится, на печать/поиск/ШК не влияет.</td></tr>
+        <tr><td><b>Экспорт</b></td><td>строится сервером из БД (не из браузера). Старая выгрузка не меняется; группировка по направлению — отдельный режим.</td></tr>
+        <tr><td><b>Назначение направления</b></td><td>точечный безопасный endpoint (Phase 0, REVIEWS/233): защита от гонки двух упаковщиков + запрет смены у закрытого/отгруженного короба.</td></tr>
+        <tr><td><b>КИЗ / Честный Знак</b></td><td><b>не трогаем</b>. Режим — только чтение/фильтр/экспорт, маркировку не двигает.</td></tr>
+      </tbody>
+    </table>
+    <p style="color:#9fb0c7;font-size:13px;margin-bottom:0">Документ подготовлен как design handoff. Продуктовый UI по нему ещё не реализован — сначала дизайн, потом аккуратная реализация по обычному процессу (план → ревью → тесты → проверка в реальном браузере).</p>
+  </div>
+
+</div>
+</body>
+</html>
