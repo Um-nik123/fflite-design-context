@@ -1,0 +1,828 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+    <link rel="shortcut icon" href="/static/favicon.ico?v=v2" />
+    <link rel="apple-touch-icon" sizes="180x180" href="/static/apple-touch-icon.png?v=v2" />
+    <meta name="apple-mobile-web-app-title" content="FF_Lite" />
+    <link rel="manifest" href="/static/site.webmanifest?v=v2" />
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>КИЗ — Диагностика и аудит</title>
+    <link rel="stylesheet" href="{{ url_for('static', filename='css/styles.css') }}">
+    <link rel="stylesheet" href="{{ url_for('static', filename='css/admin_nav.css') }}">
+    <style>
+        :root {
+            --fk-bg: #f8fafc;
+            --fk-surface: #ffffff;
+            --fk-border: #e2e8f0;
+            --fk-text: #1e293b;
+            --fk-text-muted: #64748b;
+            --fk-accent: #2563eb;
+            --fk-warning: #f59e0b;
+            --fk-warning-bg: #fef3c7;
+        }
+
+        body {
+            margin: 0;
+            background: var(--fk-bg);
+            font-family: "Inter", "Segoe UI", sans-serif;
+            font-size: 13px;
+            color: var(--fk-text);
+        }
+
+        .fk-page {
+            max-width: 1600px;
+            margin: 0 auto;
+            padding: 16px 20px;
+        }
+
+        .fk-header {
+            display: flex;
+            align-items: center;
+            gap: 16px;
+            margin-bottom: 16px;
+            flex-wrap: wrap;
+        }
+
+        .fk-header h1 {
+            margin: 0;
+            font-size: 18px;
+            font-weight: 600;
+            display: flex;
+            align-items: center;
+            gap: 8px;
+        }
+
+        .fk-header h1 .fk-icon {
+            color: var(--fk-warning);
+        }
+
+        .fk-subtitle {
+            color: var(--fk-text-muted);
+            font-size: 12px;
+        }
+
+        /* Tabs */
+        .fk-tabs {
+            display: flex;
+            gap: 2px;
+            margin-bottom: 12px;
+            border-bottom: 2px solid var(--fk-border);
+            padding-bottom: 0;
+        }
+
+        .fk-tab {
+            padding: 8px 16px;
+            font-size: 12px;
+            font-weight: 500;
+            color: var(--fk-text-muted);
+            background: transparent;
+            border: none;
+            cursor: pointer;
+            border-bottom: 2px solid transparent;
+            margin-bottom: -2px;
+            transition: color 0.15s, border-color 0.15s;
+        }
+
+        .fk-tab:hover {
+            color: var(--fk-text);
+        }
+
+        .fk-tab--active {
+            color: var(--fk-accent);
+            border-bottom-color: var(--fk-accent);
+            font-weight: 600;
+        }
+
+        /* Filters */
+        .fk-filters {
+            display: flex;
+            gap: 8px;
+            padding: 12px 16px;
+            background: var(--fk-surface);
+            border: 1px solid var(--fk-border);
+            border-radius: 8px;
+            margin-bottom: 12px;
+            flex-wrap: wrap;
+            align-items: center;
+        }
+
+        .fk-filter-group {
+            display: flex;
+            align-items: center;
+            gap: 4px;
+        }
+
+        .fk-filter-group label {
+            font-size: 11px;
+            color: var(--fk-text-muted);
+            white-space: nowrap;
+        }
+
+        .fk-filter-input,
+        .fk-filter-select {
+            padding: 6px 10px;
+            border: 1px solid var(--fk-border);
+            border-radius: 6px;
+            font-size: 12px;
+            background: #fff;
+        }
+
+        .fk-filter-input:focus,
+        .fk-filter-select:focus {
+            outline: none;
+            border-color: var(--fk-accent);
+        }
+
+        .fk-filter-select {
+            min-width: 120px;
+        }
+
+        .fk-filter-date {
+            width: 130px;
+        }
+
+        .fk-filter-actions {
+            margin-left: auto;
+            display: flex;
+            gap: 8px;
+        }
+
+        .fk-btn {
+            padding: 6px 12px;
+            border: 1px solid var(--fk-border);
+            border-radius: 6px;
+            background: var(--fk-surface);
+            font-size: 12px;
+            font-weight: 500;
+            cursor: pointer;
+            text-decoration: none;
+            color: var(--fk-text);
+            display: inline-flex;
+            align-items: center;
+            gap: 4px;
+        }
+
+        .fk-btn:hover {
+            border-color: var(--fk-accent);
+        }
+
+        .fk-btn--primary {
+            background: var(--fk-accent);
+            border-color: var(--fk-accent);
+            color: #fff;
+        }
+
+        .fk-btn--primary:hover {
+            background: #1d4ed8;
+        }
+
+        /* Stats bar */
+        .fk-stats {
+            display: flex;
+            align-items: center;
+            gap: 16px;
+            padding: 8px 16px;
+            background: var(--fk-warning-bg);
+            border: 1px solid #fde68a;
+            border-radius: 8px;
+            margin-bottom: 12px;
+            font-size: 12px;
+            flex-wrap: wrap;
+        }
+
+        .fk-stats--audit {
+            background: #eff6ff;
+            border-color: #bfdbfe;
+        }
+
+        .fk-stats__count {
+            font-weight: 700;
+            color: #92400e;
+        }
+
+        .fk-stats--audit .fk-stats__count {
+            color: #1e40af;
+        }
+
+        .fk-stats__label {
+            color: #78350f;
+        }
+
+        .fk-stats--audit .fk-stats__label {
+            color: #1e3a5f;
+        }
+
+        .fk-stats__summary {
+            display: flex;
+            gap: 12px;
+            font-size: 11px;
+            color: var(--fk-text-muted);
+        }
+
+        /* Table */
+        .fk-table-wrap {
+            background: var(--fk-surface);
+            border: 1px solid var(--fk-border);
+            border-radius: 8px;
+            overflow: hidden;
+        }
+
+        .fk-table {
+            width: 100%;
+            border-collapse: collapse;
+            font-size: 12px;
+        }
+
+        .fk-table th,
+        .fk-table td {
+            padding: 8px 12px;
+            text-align: left;
+            border-bottom: 1px solid var(--fk-border);
+        }
+
+        .fk-table th {
+            background: #f1f5f9;
+            font-weight: 600;
+            font-size: 11px;
+            text-transform: uppercase;
+            color: var(--fk-text-muted);
+            position: sticky;
+            top: 0;
+        }
+
+        .fk-table tbody tr:hover {
+            background: #f8fafc;
+        }
+
+        .fk-table tbody tr:nth-child(even) {
+            background: #fafbfc;
+        }
+
+        .fk-table tbody tr:nth-child(even):hover {
+            background: #f1f5f9;
+        }
+
+        .fk-cell-mono {
+            font-family: "JetBrains Mono", "Fira Code", monospace;
+            font-size: 11px;
+        }
+
+        .fk-cell-kiz {
+            max-width: 280px;
+            overflow: hidden;
+            text-overflow: ellipsis;
+            white-space: nowrap;
+        }
+
+        .fk-cell-link {
+            color: var(--fk-accent);
+            text-decoration: none;
+        }
+
+        .fk-cell-link:hover {
+            text-decoration: underline;
+        }
+
+        .fk-reason-badge {
+            display: inline-block;
+            padding: 2px 8px;
+            border-radius: 999px;
+            font-size: 10px;
+            font-weight: 600;
+            background: #fee2e2;
+            color: #991b1b;
+        }
+
+        .fk-reason-badge--duplicate { background: #fef3c7; color: #92400e; }
+        .fk-reason-badge--wrong_gtin { background: #fce7f3; color: #9d174d; }
+        .fk-reason-badge--defect { background: #fee2e2; color: #991b1b; }
+        .fk-reason-badge--hold { background: #e0e7ff; color: #3730a3; }
+
+        .fk-event-badge {
+            display: inline-block;
+            padding: 2px 8px;
+            border-radius: 999px;
+            font-size: 10px;
+            font-weight: 600;
+            background: #e0f2fe;
+            color: #075985;
+        }
+
+        .fk-event-badge--scan { background: #dcfce7; color: #166534; }
+        .fk-event-badge--unscan { background: #fef3c7; color: #92400e; }
+        .fk-event-badge--supply_deleted { background: #fee2e2; color: #991b1b; }
+        .fk-event-badge--duplicate_attempt { background: #fce7f3; color: #9d174d; }
+
+        /* Empty state */
+        .fk-empty {
+            padding: 48px 24px;
+            text-align: center;
+            color: var(--fk-text-muted);
+        }
+
+        .fk-empty__icon { font-size: 32px; margin-bottom: 12px; }
+        .fk-empty__title { font-size: 14px; font-weight: 600; color: var(--fk-text); margin-bottom: 4px; }
+        .fk-empty__text { font-size: 12px; }
+
+        /* Loading */
+        .fk-loading {
+            padding: 32px;
+            text-align: center;
+            color: var(--fk-text-muted);
+        }
+
+        /* Scrollable table */
+        .fk-table-scroll {
+            max-height: calc(100vh - 320px);
+            overflow-y: auto;
+        }
+
+        /* Pager */
+        .fk-pager {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            padding: 8px 16px;
+            font-size: 12px;
+            color: var(--fk-text-muted);
+        }
+
+        .fk-pager button {
+            padding: 4px 12px;
+            border: 1px solid var(--fk-border);
+            border-radius: 4px;
+            background: #fff;
+            cursor: pointer;
+            font-size: 12px;
+        }
+
+        .fk-pager button:disabled {
+            opacity: 0.4;
+            cursor: default;
+        }
+
+        .fk-pager button:hover:not(:disabled) {
+            border-color: var(--fk-accent);
+        }
+    </style>
+</head>
+<body>
+{% set admin_nav_active = 'flagged-kiz' %}
+{% include 'partials/admin_nav_buttons.html' %}
+
+<div class="fk-page">
+    <div class="fk-header">
+        <h1>
+            <span class="fk-icon">&#9888;</span>
+            КИЗ — Диагностика и аудит
+        </h1>
+        <span class="fk-subtitle">Проблемные коды маркировки и полный аудит-лог</span>
+    </div>
+
+    <!-- Tabs -->
+    <div class="fk-tabs" data-tabs>
+        <button class="fk-tab fk-tab--active" data-tab="flagged">Проблемные</button>
+        <button class="fk-tab" data-tab="all">Все КИЗ</button>
+        <button class="fk-tab" data-tab="supply">По поставке</button>
+        <button class="fk-tab" data-tab="period">По периоду</button>
+        <button class="fk-tab" data-tab="seller">По селлеру</button>
+    </div>
+
+    <!-- Filters: flagged (old) -->
+    <div class="fk-filters" data-filters="flagged">
+        <div class="fk-filter-group">
+            <label>Период:</label>
+            <input type="date" class="fk-filter-input fk-filter-date" data-ff="date_from">
+            <span>&mdash;</span>
+            <input type="date" class="fk-filter-input fk-filter-date" data-ff="date_to">
+        </div>
+        <div class="fk-filter-group">
+            <label>Поставка:</label>
+            <select class="fk-filter-select" data-ff="supply_id">
+                <option value="">Все</option>
+                {% for s in supplies_options %}
+                <option value="{{ s.id }}">#{{ s.id }} {{ s.title[:30] }}{% if s.title|length > 30 %}...{% endif %}</option>
+                {% endfor %}
+            </select>
+        </div>
+        <div class="fk-filter-group">
+            <label>Причина:</label>
+            <select class="fk-filter-select" data-ff="reason">
+                <option value="">Все</option>
+                {% for key, label in reason_labels.items() %}
+                <option value="{{ key }}">{{ label }}</option>
+                {% endfor %}
+            </select>
+        </div>
+        <div class="fk-filter-group">
+            <label>Оператор:</label>
+            <select class="fk-filter-select" data-ff="operator">
+                <option value="">Все</option>
+                {% for op in operator_options %}
+                <option value="{{ op }}">{{ op }}</option>
+                {% endfor %}
+            </select>
+        </div>
+        <div class="fk-filter-actions">
+            <button type="button" class="fk-btn" data-action="reset">Сбросить</button>
+            <button type="button" class="fk-btn fk-btn--primary" data-action="apply">Применить</button>
+            <a href="#" class="fk-btn" data-action="export-flagged">Excel</a>
+        </div>
+    </div>
+
+    <!-- Filters: audit tabs -->
+    <div class="fk-filters" data-filters="audit" style="display:none">
+        <div class="fk-filter-group">
+            <label>Период:</label>
+            <input type="date" class="fk-filter-input fk-filter-date" data-af="date_from">
+            <span>&mdash;</span>
+            <input type="date" class="fk-filter-input fk-filter-date" data-af="date_to">
+        </div>
+        <div class="fk-filter-group">
+            <label>Поставка ID:</label>
+            <input type="number" class="fk-filter-input" data-af="supply_id" style="width:90px" placeholder="ID">
+        </div>
+        <div class="fk-filter-group">
+            <label>GTIN:</label>
+            <input type="text" class="fk-filter-input" data-af="gtin" style="width:130px" placeholder="GTIN">
+        </div>
+        <div class="fk-filter-group">
+            <label>КИЗ:</label>
+            <input type="text" class="fk-filter-input" data-af="kiz" style="width:130px" placeholder="Код КИЗ">
+        </div>
+        <div class="fk-filter-group">
+            <label>Событие:</label>
+            <select class="fk-filter-select" data-af="event_type">
+                <option value="">Все</option>
+                <option value="scan">Сканирование</option>
+                <option value="unscan">Удаление</option>
+                <option value="supply_deleted">Поставка удалена</option>
+                <option value="duplicate_attempt">Дубликат</option>
+            </select>
+        </div>
+        <div class="fk-filter-group" data-af-group="seller" style="display:none">
+            <label>Seller ID:</label>
+            <input type="number" class="fk-filter-input" data-af="seller_user_id" style="width:90px" placeholder="ID">
+        </div>
+        <div class="fk-filter-actions">
+            <button type="button" class="fk-btn" data-action="reset">Сбросить</button>
+            <button type="button" class="fk-btn fk-btn--primary" data-action="apply">Применить</button>
+            <a href="#" class="fk-btn" data-action="export-audit">Excel</a>
+        </div>
+    </div>
+
+    <!-- Stats -->
+    <div class="fk-stats" data-stats="flagged">
+        <span>
+            <span class="fk-stats__count" data-stats-count>0</span>
+            <span class="fk-stats__label">записей на проверке</span>
+        </span>
+    </div>
+    <div class="fk-stats fk-stats--audit" data-stats="audit" style="display:none">
+        <span>
+            <span class="fk-stats__count" data-stats-count-audit>0</span>
+            <span class="fk-stats__label">записей в аудите</span>
+        </span>
+        <span class="fk-stats__summary" data-stats-summary></span>
+    </div>
+
+    <!-- Table -->
+    <div class="fk-table-wrap">
+        <div class="fk-table-scroll">
+            <table class="fk-table">
+                <thead data-thead>
+                    <tr>
+                        <th>Дата</th>
+                        <th>Поставка</th>
+                        <th>Короб</th>
+                        <th>GTIN</th>
+                        <th>KIZ</th>
+                        <th>Причина</th>
+                        <th>Оператор</th>
+                        <th>Комментарий</th>
+                    </tr>
+                </thead>
+                <tbody data-table-body>
+                    <tr>
+                        <td colspan="8" class="fk-loading">Загрузка...</td>
+                    </tr>
+                </tbody>
+            </table>
+        </div>
+        <div class="fk-pager" data-pager style="display:none">
+            <span data-pager-info></span>
+            <span>
+                <button data-pager-prev disabled>Назад</button>
+                <button data-pager-next disabled>Далее</button>
+            </span>
+        </div>
+    </div>
+</div>
+
+{% include 'partials/kiz_help_modal.html' %}
+
+<script>
+(function() {
+    'use strict';
+
+    const FLAGGED_API = '/admin/ff/api/flagged-kiz';
+    const FLAGGED_EXPORT = '/admin/ff/api/flagged-kiz/export';
+    const AUDIT_API = '/admin/ff/api/kiz-audit';
+    const AUDIT_EXPORT = '/admin/ff/api/kiz-audit/export';
+    const PAGE_SIZE = 500;
+
+    const tableBody = document.querySelector('[data-table-body]');
+    const thead = document.querySelector('[data-thead]');
+    const statsFlagged = document.querySelector('[data-stats="flagged"]');
+    const statsAudit = document.querySelector('[data-stats="audit"]');
+    const statsCount = document.querySelector('[data-stats-count]');
+    const statsCountAudit = document.querySelector('[data-stats-count-audit]');
+    const statsSummary = document.querySelector('[data-stats-summary]');
+    const filtersFlagged = document.querySelector('[data-filters="flagged"]');
+    const filtersAudit = document.querySelector('[data-filters="audit"]');
+    const pager = document.querySelector('[data-pager]');
+    const pagerInfo = document.querySelector('[data-pager-info]');
+    const pagerPrev = document.querySelector('[data-pager-prev]');
+    const pagerNext = document.querySelector('[data-pager-next]');
+    const sellerGroup = document.querySelector('[data-af-group="seller"]');
+
+    let currentTab = 'flagged';
+    let currentOffset = 0;
+    let currentTotal = 0;
+
+    // Tab switching
+    document.querySelector('[data-tabs]').addEventListener('click', function(e) {
+        const btn = e.target.closest('[data-tab]');
+        if (!btn) return;
+        document.querySelectorAll('.fk-tab').forEach(t => t.classList.remove('fk-tab--active'));
+        btn.classList.add('fk-tab--active');
+        currentTab = btn.dataset.tab;
+        currentOffset = 0;
+
+        const isAudit = currentTab !== 'flagged';
+        filtersFlagged.style.display = isAudit ? 'none' : '';
+        filtersAudit.style.display = isAudit ? '' : 'none';
+        statsFlagged.style.display = isAudit ? 'none' : '';
+        statsAudit.style.display = isAudit ? '' : 'none';
+
+        // Show seller filter only on seller tab
+        if (sellerGroup) sellerGroup.style.display = currentTab === 'seller' ? '' : 'none';
+
+        updateHeaders();
+        loadData();
+    });
+
+    function updateHeaders() {
+        if (currentTab === 'flagged') {
+            thead.innerHTML = '<tr><th>Дата</th><th>Поставка</th><th>Короб</th><th>GTIN</th><th>KIZ</th><th>Причина</th><th>Оператор</th><th>Комментарий</th></tr>';
+        } else {
+            thead.innerHTML = '<tr><th>Дата</th><th>Событие</th><th>Поставка</th><th>Короб</th><th>GTIN</th><th>КИЗ</th><th>Статус</th><th>Оператор</th><th>Селлер</th></tr>';
+        }
+    }
+
+    function getColSpan() {
+        return currentTab === 'flagged' ? 8 : 9;
+    }
+
+    function escapeHtml(text) {
+        if (!text) return '';
+        const div = document.createElement('div');
+        div.textContent = text;
+        return div.innerHTML;
+    }
+
+    function formatDate(isoStr) {
+        if (!isoStr) return '&mdash;';
+        try {
+            const d = new Date(isoStr);
+            return d.toLocaleDateString('ru-RU') + ' ' + d.toLocaleTimeString('ru-RU', {hour: '2-digit', minute: '2-digit'});
+        } catch (e) {
+            return isoStr;
+        }
+    }
+
+    function getReasonClass(reason) {
+        return {
+            'duplicate': 'fk-reason-badge--duplicate',
+            'wrong_gtin': 'fk-reason-badge--wrong_gtin',
+            'defect': 'fk-reason-badge--defect',
+            'hold': 'fk-reason-badge--hold',
+        }[reason] || '';
+    }
+
+    function getEventClass(et) {
+        return {
+            'scan': 'fk-event-badge--scan',
+            'unscan': 'fk-event-badge--unscan',
+            'supply_deleted': 'fk-event-badge--supply_deleted',
+            'duplicate_attempt': 'fk-event-badge--duplicate_attempt',
+        }[et] || '';
+    }
+
+    function getFlaggedParams() {
+        const params = new URLSearchParams();
+        document.querySelectorAll('[data-ff]').forEach(el => {
+            const val = el.value.trim();
+            if (val) params.set(el.dataset.ff, val);
+        });
+        params.set('limit', PAGE_SIZE);
+        params.set('offset', currentOffset);
+        return params;
+    }
+
+    function getAuditParams() {
+        const params = new URLSearchParams();
+        params.set('tab', currentTab);
+        document.querySelectorAll('[data-af]').forEach(el => {
+            const val = el.value.trim();
+            if (val) params.set(el.dataset.af, val);
+        });
+        params.set('limit', PAGE_SIZE);
+        params.set('offset', currentOffset);
+        return params;
+    }
+
+    function updatePager() {
+        if (currentTotal <= PAGE_SIZE && currentOffset === 0) {
+            pager.style.display = 'none';
+            return;
+        }
+        pager.style.display = '';
+        const from = currentOffset + 1;
+        const to = Math.min(currentOffset + PAGE_SIZE, currentTotal);
+        pagerInfo.textContent = `${from}-${to} из ${currentTotal}`;
+        pagerPrev.disabled = currentOffset === 0;
+        pagerNext.disabled = (currentOffset + PAGE_SIZE) >= currentTotal;
+    }
+
+    pagerPrev.addEventListener('click', function() {
+        currentOffset = Math.max(0, currentOffset - PAGE_SIZE);
+        loadData();
+    });
+
+    pagerNext.addEventListener('click', function() {
+        currentOffset += PAGE_SIZE;
+        loadData();
+    });
+
+    async function loadData() {
+        const cs = getColSpan();
+        tableBody.innerHTML = `<tr><td colspan="${cs}" class="fk-loading">Загрузка...</td></tr>`;
+
+        try {
+            if (currentTab === 'flagged') {
+                await loadFlagged();
+            } else {
+                await loadAudit();
+            }
+        } catch (err) {
+            console.error('Load error:', err);
+            tableBody.innerHTML = `<tr><td colspan="${cs}" class="fk-loading" style="color:#dc2626">Ошибка загрузки данных</td></tr>`;
+        }
+        updatePager();
+    }
+
+    async function loadFlagged() {
+        const params = getFlaggedParams();
+        const response = await fetch(FLAGGED_API + '?' + params.toString());
+        if (!response.ok) throw new Error('Failed');
+        const data = await response.json();
+        currentTotal = data.total || 0;
+        statsCount.textContent = currentTotal;
+
+        if (!data.items || data.items.length === 0) {
+            tableBody.innerHTML = `<tr><td colspan="8"><div class="fk-empty">
+                <div class="fk-empty__icon">&#10003;</div>
+                <div class="fk-empty__title">Нет кодов, требующих проверки</div>
+                <div class="fk-empty__text">Все отсканированные коды в порядке.</div>
+            </div></td></tr>`;
+            return;
+        }
+
+        tableBody.innerHTML = data.items.map(item => `
+            <tr>
+                <td>${formatDate(item.created_at)}</td>
+                <td>
+                    ${item.supply_id ? `<a href="/admin/ff/supplies/${item.supply_id}/packaging" class="fk-cell-link" target="_blank">#${item.supply_id}</a>` : '&mdash;'}
+                    ${item.supply_title ? `<br><small style="color:#64748b">${escapeHtml(item.supply_title.slice(0, 25))}${item.supply_title.length > 25 ? '...' : ''}</small>` : ''}
+                </td>
+                <td class="fk-cell-mono">${escapeHtml(item.box_code) || '&mdash;'}</td>
+                <td class="fk-cell-mono">${escapeHtml(item.gtin) || '&mdash;'}</td>
+                <td class="fk-cell-mono fk-cell-kiz" title="${escapeHtml(item.kiz_raw)}">${escapeHtml(item.kiz_raw) || '&mdash;'}</td>
+                <td><span class="fk-reason-badge ${getReasonClass(item.reason)}">${escapeHtml(item.reason_label)}</span></td>
+                <td>${escapeHtml(item.operator) || '&mdash;'}</td>
+                <td>${escapeHtml(item.comment) || '&mdash;'}</td>
+            </tr>
+        `).join('');
+    }
+
+    async function loadAudit() {
+        const params = getAuditParams();
+        const response = await fetch(AUDIT_API + '?' + params.toString());
+        if (!response.ok) {
+            let errMsg = 'Ошибка загрузки';
+            try { const ej = await response.json(); errMsg = ej.error || ej.message || errMsg; } catch(_){}
+            tableBody.innerHTML = `<tr><td colspan="9" class="fk-loading" style="color:#dc2626">${escapeHtml(errMsg)}</td></tr>`;
+            statsCountAudit.textContent = '\u2014';
+            statsSummary.innerHTML = '';
+            currentTotal = 0;
+            return;
+        }
+        const data = await response.json();
+        currentTotal = data.total || 0;
+        statsCountAudit.textContent = currentTotal;
+
+        // Summary
+        if (data.summary) {
+            const labels = {scan:'скан', unscan:'удал', supply_deleted:'пост.удал', duplicate_attempt:'дубль'};
+            statsSummary.innerHTML = Object.entries(data.summary)
+                .map(([k, v]) => `<span>${labels[k] || k}: <b>${v}</b></span>`).join('');
+        }
+
+        if (!data.items || data.items.length === 0) {
+            tableBody.innerHTML = `<tr><td colspan="9"><div class="fk-empty">
+                <div class="fk-empty__icon">&#128269;</div>
+                <div class="fk-empty__title">Нет записей</div>
+                <div class="fk-empty__text">Попробуйте изменить фильтры или период.</div>
+            </div></td></tr>`;
+            return;
+        }
+
+        tableBody.innerHTML = data.items.map(item => `
+            <tr>
+                <td>${formatDate(item.created_at)}</td>
+                <td><span class="fk-event-badge ${getEventClass(item.event_type)}">${escapeHtml(item.event_label)}</span></td>
+                <td>
+                    ${item.supply_id ? `#${item.supply_id}` : '&mdash;'}
+                    ${item.supply_title ? `<br><small style="color:#64748b">${escapeHtml((item.supply_title || '').slice(0, 25))}</small>` : ''}
+                </td>
+                <td class="fk-cell-mono">${escapeHtml(item.box_code) || '&mdash;'}</td>
+                <td class="fk-cell-mono">${escapeHtml(item.gtin) || '&mdash;'}</td>
+                <td class="fk-cell-mono fk-cell-kiz" title="${escapeHtml(item.kiz_raw)}">${escapeHtml(item.kiz_raw) || '&mdash;'}</td>
+                <td>${escapeHtml(item.status_at_event) || '&mdash;'}</td>
+                <td>${escapeHtml(item.operator) || '&mdash;'}</td>
+                <td>${escapeHtml(item.seller_email) || '&mdash;'}</td>
+            </tr>
+        `).join('');
+    }
+
+    function updateExportLinks() {
+        const flaggedBtn = document.querySelector('[data-action="export-flagged"]');
+        if (flaggedBtn) {
+            const p = getFlaggedParams();
+            p.delete('limit');
+            p.delete('offset');
+            flaggedBtn.href = FLAGGED_EXPORT + '?' + p.toString();
+        }
+        const auditBtn = document.querySelector('[data-action="export-audit"]');
+        if (auditBtn) {
+            const p = getAuditParams();
+            p.delete('limit');
+            p.delete('offset');
+            auditBtn.href = AUDIT_EXPORT + '?' + p.toString();
+        }
+    }
+
+    // Event delegation for apply/reset
+    document.addEventListener('click', function(e) {
+        const action = e.target.closest('[data-action]');
+        if (!action) return;
+        const act = action.dataset.action;
+        if (act === 'apply') {
+            currentOffset = 0;
+            loadData();
+            updateExportLinks();
+        } else if (act === 'reset') {
+            const container = currentTab === 'flagged' ? filtersFlagged : filtersAudit;
+            container.querySelectorAll('input, select').forEach(el => el.value = '');
+            currentOffset = 0;
+            loadData();
+            updateExportLinks();
+        }
+    });
+
+    // Enter key in filters
+    document.addEventListener('keydown', function(e) {
+        if (e.key === 'Enter' && (e.target.matches('[data-ff]') || e.target.matches('[data-af]'))) {
+            currentOffset = 0;
+            loadData();
+            updateExportLinks();
+        }
+    });
+
+    // Handle ?tab= from URL
+    const urlTab = new URLSearchParams(window.location.search).get('tab');
+    if (urlTab && ['all', 'supply', 'period', 'seller'].includes(urlTab)) {
+        const btn = document.querySelector(`[data-tab="${urlTab}"]`);
+        if (btn) btn.click();
+    } else {
+        loadData();
+        updateExportLinks();
+    }
+})();
+</script>
+    <link rel="stylesheet" href="/static/css/cookie_consent.css">
+    <script src="/static/js/cookie_consent.js" defer></script>
+</body>
+</html>

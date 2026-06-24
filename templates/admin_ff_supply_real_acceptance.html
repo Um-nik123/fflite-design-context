@@ -1,0 +1,254 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+    <link rel="shortcut icon" href="/static/favicon.ico?v=v2" />
+    <link rel="apple-touch-icon" sizes="180x180" href="/static/apple-touch-icon.png?v=v2" />
+    <meta name="apple-mobile-web-app-title" content="FF_Lite" />
+    <link rel="manifest" href="/static/site.webmanifest?v=v2" />
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Приёмка — Поставка №{{ supply.id }}</title>
+    <link rel="stylesheet" href="{{ url_for('static', filename='css/styles.css') }}">
+    <link rel="stylesheet" href="{{ url_for('static', filename='css/admin_nav.css') }}">
+    <link rel="stylesheet" href="{{ url_for('static', filename='css/ff_admin_supply_real_acceptance.css') }}">
+    <link rel="stylesheet" href="{{ url_for('static', filename='css/ff_instruction_digest.css') }}">
+    <link rel="stylesheet" href="{{ url_for('static', filename='css/ff_net_chip.css') }}">
+</head>
+<body class="ff-supplies-body">
+<div class="container ff-supplies-container ff-acceptance-shell">
+    {% set admin_nav_active = 'supplies' %}
+    {% include 'partials/admin_nav_buttons.html' %}
+
+    <nav class="ff-acceptance-breadcrumbs">
+        <a href="{{ url_for('admin_ff_supply_view', supply_id=supply.id) }}">← К поставке</a>
+    </nav>
+
+    <!-- Sticky: верхняя рабочая зона -->
+    <div class="ff-acceptance-sticky-header" data-acceptance-sticky>
+        <!-- Phase B: presence banner — раннее предупреждение «эта поставка
+             открыта где-то ещё». Управляется JS, по умолчанию скрыт. -->
+        <div data-presence-banner
+             role="status"
+             aria-live="polite"
+             style="display:none;margin:6px 0 6px 0;padding:10px 14px;border-radius:8px;font-size:14px;line-height:1.35;font-weight:500;border:2px solid transparent;"></div>
+        <div class="ff-acceptance-header-row ff-acceptance-header-row--single">
+            <div class="ff-acceptance-title-inline">
+                Приёмка №{{ supply.id }} · {{ supply.status_label }}{% if supply.user_name %} · Клиент: {{ supply.user_name }}{% endif %}
+            </div>
+            <input id="ff-acceptance-scanner-input"
+                   type="text"
+                   autocomplete="off"
+                   data-scanner-input
+                   class="ff-acceptance-scanner-input"
+                   aria-label="Сканер штрих-кода"
+                   placeholder="Сканер">
+            <span class="ff-acceptance-scan-feedback-inline" data-scan-feedback></span>
+            <span class="ff-net-chip ff-net-chip--ok"
+                  data-net-chip
+                  role="status"
+                  aria-live="polite"
+                  title="Как сейчас работает страница">Связь норм, можно работать</span>
+            {% set _cu_display_name = (current_user.display_name if current_user else '') %}
+            {% set _cu_staff_id = (current_user.staff_id if current_user else None) %}
+            <input type="hidden" id="ff-acceptance-operator-select" data-acceptance-operator-select value="{{ _cu_staff_id or '' }}">
+            <span class="ff-acceptance-current-user" data-current-user-badge title="Оператор определяется из вашей сессии">Оператор: {{ _cu_display_name or '—' }}</span>
+            <section class="ff-acceptance-metrics ff-acceptance-metrics--chips" aria-label="Всего по таблице">
+                <article class="ff-acceptance-metric">
+                    <span>Всего</span>
+                    <strong data-total="good">0</strong>
+                </article>
+                <article class="ff-acceptance-metric">
+                    <span>Брак испр.</span>
+                    <strong data-total="repairable">0</strong>
+                </article>
+                <article class="ff-acceptance-metric">
+                    <span>Брак неисп.</span>
+                    <strong data-total="nonrepairable">0</strong>
+                </article>
+                <article class="ff-acceptance-metric">
+                    <span>Обезличка</span>
+                    <strong data-total="anonymous">0</strong>
+                </article>
+                <article class="ff-acceptance-metric ff-acceptance-metric--saved" title="Количество товара, уже записанное в базу после последнего сохранения">
+                    <span>Уже сохранено</span>
+                    <strong data-total="saved">0</strong>
+                </article>
+                <article class="ff-acceptance-metric ff-acceptance-metric--pending" title="Объём несохранённых правок — станет 0 после нажатия «Сохранить приёмку»">
+                    <span>Нужно сохранить</span>
+                    <strong data-total="pending">0</strong>
+                </article>
+            </section>
+            <div class="ff-acceptance-header-actions">
+                <button type="button" class="btn btn-primary" data-action="save-acceptance">Сохранить приёмку</button>
+                <button type="button"
+                        class="btn btn-primary ff-acceptance-photo-upload-btn"
+                        data-action="upload-defect-photo"
+                        aria-label="Прикрепить фото брака">
+                    📷
+                </button>
+                <a class="btn btn-primary" href="{{ url_for('admin_ff_supply_real_acceptance_export', supply_id=supply.id) }}">Excel</a>
+                <a class="btn btn-primary" href="{{ url_for('admin_ff_supply_real_acceptance_export', supply_id=supply.id, format='pdf') }}">PDF</a>
+                <button type="button" class="btn ff-acceptance-nav-toggle" data-action="toggle-nav">Скрыть меню</button>
+            </div>
+        </div>
+
+        <div class="ff-state ff-state--ok" data-state="success">Приёмка сохранена</div>
+        <div class="ff-state ff-state--error" data-state="error"></div>
+        <div class="ff-acceptance-defect-photos">
+            <div class="ff-acceptance-defect-photos__title">Фото брака</div>
+            <div class="ff-acceptance-defect-photos__list" data-defect-photo-list>
+                {% if defect_photos %}
+                    {% for photo in defect_photos %}
+                        <div class="ff-acceptance-defect-photo-card">
+                            <a href="{{ photo.url }}"
+                               class="ff-acceptance-defect-photo"
+                               target="_blank"
+                               rel="noopener">
+                                <img src="{{ photo.url }}" alt="Фото брака {{ loop.index }}" loading="lazy">
+                                <span>{{ photo.uploaded_at_label }}</span>
+                            </a>
+                            {% if can_delete_defect_photos %}
+                                <button type="button"
+                                        class="ff-acceptance-defect-photo-delete"
+                                        data-action="delete-defect-photo"
+                                        data-photo-id="{{ photo.id }}"
+                                        aria-label="Удалить фото брака">
+                                    ❌
+                                </button>
+                            {% endif %}
+                        </div>
+                    {% endfor %}
+                {% else %}
+                    <span class="ff-acceptance-defect-photos__empty" data-defect-photo-empty>Фото брака не загружены</span>
+                {% endif %}
+            </div>
+        </div>
+    </div>
+
+    {% if instructions_digest is defined and instructions_digest and instructions_digest.get('items') %}
+    <details class="ff-acceptance-instructions-details">
+        <summary>Что делать с товаром</summary>
+        {% include 'partials/ff_instruction_digest.html' %}
+    </details>
+    {% endif %}
+    <div class="ff-acceptance-timestamps ff-acceptance-timestamps--inline-table-zone" data-acceptance-timestamps>
+        <span data-started-at-label>Начата: {{ started_at_label or '—' }}</span>
+        <span data-finished-at-label>Закончена: {{ finished_at_label or '—' }}</span>
+    </div>
+
+    <div class="ff-acceptance-table-wrapper">
+        <table class="ff-acceptance-table nomenclature-table">
+            <thead>
+                <tr>
+                    <th>Фото</th>
+                    <th>EAN</th>
+                    <th style="min-width:180px;">Название</th>
+                    <th>Артикул продавца</th>
+                    <th>Размер</th>
+                    <th>План</th>
+                    <th>Принято <span style="font-weight:400;font-size:11px;color:#b45309;">(= лимит упаковки)</span></th>
+                    <th>Брак (испр.)</th>
+                    <th>Брак (неиспр.)</th>
+                    <th>Обезличка</th>
+                    <th>Коробы</th>
+                    <th>Мешки</th>
+                    <th>Комментарий</th>
+                </tr>
+            </thead>
+            <tbody>
+            {% for item in items %}
+                <tr data-acceptance-row
+                    data-item-id="{{ item.item_id }}"
+                    data-ean="{{ item.ean }}"
+                    data-sku="{{ item.seller_sku }}"
+                    data-name="{{ item.name }}"
+                    data-plan-qty="{{ item.plan_qty }}"
+                    data-row-version="{{ item.row_version }}">
+                    <td class="ff-acceptance-photo">
+                        {% if item.photo_url %}
+                            <div class="photo-hover" data-photo-url="{{ item.photo_url }}">
+                                <img src="{{ item.photo_url }}"
+                                     alt="Фото {{ item.name or 'товара' }}"
+                                     loading="lazy"
+                                     class="photo-thumb"
+                                     data-photo-url="{{ item.photo_url }}">
+                                <div class="photo-hover__large">
+                                    <img src="{{ item.photo_url }}" alt="Фото {{ item.name or 'товара' }}">
+                                </div>
+                            </div>
+                        {% else %}
+                            <span class="ff-acceptance-photo__placeholder">Фото не загружено</span>
+                        {% endif %}
+                    </td>
+                    <td>{{ item.ean }}</td>
+                    <td>
+                        <strong>{{ item.name }}</strong>
+                    </td>
+                    <td>{{ item.seller_sku }}</td>
+                    <td>{{ item.size if item.size else '—' }}</td>
+                    <td class="ff-acceptance-cell--numeric">{{ item.plan_qty }}</td>
+                    <td class="ff-acceptance-cell--numeric"><input type="number" min="0" class="ff-acceptance-input" data-field="good_qty" value="{{ item.good_qty }}"></td>
+                    <td class="ff-acceptance-cell--numeric"><input type="number" min="0" class="ff-acceptance-input" data-field="repairable_defect_qty" value="{{ item.repairable_defect_qty }}"></td>
+                    <td class="ff-acceptance-cell--numeric"><input type="number" min="0" class="ff-acceptance-input" data-field="nonrepairable_defect_qty" value="{{ item.nonrepairable_defect_qty }}"></td>
+                    <td class="ff-acceptance-cell--numeric"><input type="number" min="0" class="ff-acceptance-input" data-field="anonymous_qty" value="{{ item.anonymous_qty }}"></td>
+                    <td class="ff-acceptance-cell--numeric"><input type="number" min="0" class="ff-acceptance-input ff-acceptance-boxes" data-field="boxes_count" value="{{ item.boxes_count if item.boxes_count is not none else '' }}"></td>
+                    <td class="ff-acceptance-cell--numeric"><input type="number" min="0" class="ff-acceptance-input ff-acceptance-boxes" data-field="bags_count" value="{{ item.bags_count if item.bags_count is not none else '' }}"></td>
+                    <td><input type="text" class="ff-acceptance-comment" data-field="comment" value="{{ item.comment }}"></td>
+                </tr>
+            {% endfor %}
+            </tbody>
+        </table>
+    </div>
+</div>
+
+<button type="button" class="ff-acceptance-fab" data-action="focus-scanner">Фокус на сканер</button>
+<input type="file"
+       id="ff-acceptance-defect-photo-input"
+       accept="image/jpeg,image/png,image/webp"
+       hidden>
+
+<div class="modal-overlay ff-acceptance-leave-modal" data-acceptance-leave-modal hidden>
+    <div class="modal">
+        <div class="modal__header">
+            <h2 class="ff-acceptance-leave-title">⚠️ Приёмка не сохранена</h2>
+            <button type="button" class="modal__close" data-leave-close>&times;</button>
+        </div>
+        <div class="modal__body">
+            Вы внесли изменения. При обновлении страницы данные будут потеряны.
+        </div>
+        <div class="modal__footer">
+            <button type="button" class="btn btn-primary" data-leave-save>Сохранить приёмку</button>
+            <button type="button" class="btn" data-leave-cancel>Вернуться к приёмке</button>
+            <button type="button" class="btn btn-secondary" data-leave-discard>Потерять данные и обновить</button>
+        </div>
+    </div>
+</div>
+
+<script>
+window.ffRealAcceptanceConfig = {
+    supplyId: {{ supply.id }},
+    csrfToken: "{{ csrf_token }}",
+    saveUrl: "{{ url_for('admin_ff_supply_real_acceptance_save', supply_id=supply.id) }}",
+    touchUrl: "{{ url_for('admin_ff_supply_real_acceptance_touch', supply_id=supply.id) }}",
+    photoUploadUrl: "{{ url_for('admin_ff_supply_real_acceptance_photo_upload', supply_id=supply.id) }}",
+    photoDeleteUrlTemplate: "{{ url_for('admin_ff_supply_real_acceptance_photo_delete', supply_id=supply.id, photo_id='__PHOTO_ID__') }}",
+    canDeleteDefectPhotos: {{ can_delete_defect_photos | tojson }},
+    startedAt: {{ started_at | tojson }},
+    startedAtLabel: {{ started_at_label | tojson }},
+    finishedAt: {{ finished_at | tojson }},
+    finishedAtLabel: {{ finished_at_label | tojson }},
+    defectPhotos: {{ defect_photos | tojson }},
+    presenceTouchUrl: "{{ url_for('admin_ff_supply_real_acceptance_presence_touch', supply_id=supply.id) }}",
+    presenceListUrl: "{{ url_for('admin_ff_supply_real_acceptance_presence_list', supply_id=supply.id) }}",
+    presenceReleaseUrl: "{{ url_for('admin_ff_supply_real_acceptance_presence_release', supply_id=supply.id) }}",
+    presencePollMs: 20000
+};
+</script>
+<script src="{{ url_for('static', filename='js/ff_instruction_digest.js') }}"></script>
+<script src="{{ url_for('static', filename='js/ff_ui_sounds.js') }}"></script>
+<script src="{{ url_for('static', filename='js/ff_net_chip.js') }}"></script>
+<script src="{{ url_for('static', filename='js/ff_admin_supply_real_acceptance.js') }}?v=20260408a"></script>
+    <link rel="stylesheet" href="/static/css/cookie_consent.css">
+    <script src="/static/js/cookie_consent.js" defer></script>
+</body>
+</html>

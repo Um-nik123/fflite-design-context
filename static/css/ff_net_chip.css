@@ -1,0 +1,49 @@
+/* Спокойный индикатор соединения для кладовщика (упаковка + приёмка).
+   Всегда видим базовый зелёный — это опора. Ухудшение только при реальной
+   проблеме со значимым запросом или при длительной тишине от сервера. */
+
+.ff-net-chip {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    padding: 4px 10px;
+    border-radius: 12px;
+    font-size: 12px;
+    line-height: 1.2;
+    font-weight: 500;
+    border: 1px solid transparent;
+    white-space: nowrap;
+    user-select: none;
+    transition: background-color .25s ease, color .25s ease, border-color .25s ease;
+}
+
+.ff-net-chip::before {
+    content: "";
+    display: inline-block;
+    width: 8px;
+    height: 8px;
+    border-radius: 50%;
+    background: currentColor;
+    flex-shrink: 0;
+}
+
+/* Ok: мягкий зелёный. Ни в коем случае не яркий — это фон, не сигнал. */
+.ff-net-chip--ok {
+    background: #eaf7ee;
+    color: #2f7a41;
+    border-color: #cfe8d5;
+}
+
+/* Slow: мягкий янтарный. Предупреждение, не тревога. */
+.ff-net-chip--slow {
+    background: #fff6e1;
+    color: #8a6100;
+    border-color: #f0dfa8;
+}
+
+/* Down: мягкий оранжевый. Без красного, без мигания. */
+.ff-net-chip--down {
+    background: #ffe9dc;
+    color: #9a4a1e;
+    border-color: #f2caad;
+}

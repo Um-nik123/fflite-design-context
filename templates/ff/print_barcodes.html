@@ -1,0 +1,1232 @@
+<!doctype html>
+<html lang="ru">
+<head>
+    <link rel="shortcut icon" href="/static/favicon.ico?v=v2" />
+    <link rel="apple-touch-icon" sizes="180x180" href="/static/apple-touch-icon.png?v=v2" />
+    <meta name="apple-mobile-web-app-title" content="FF_Lite" />
+    <link rel="manifest" href="/static/site.webmanifest?v=v2" />
+  <meta charset="utf-8">
+  <title>{% if view == 'preview' %}Предпросмотр этикеток{% else %}Печать ШК{% endif %}</title>
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <style>
+    :root {
+      --label-width: 58mm;
+      --label-height: {% if label == '58x30' %}30mm{% else %}40mm{% endif %};
+      --barcode-height: {% if label == '58x30' %}14mm{% else %}18mm{% endif %};
+    }
+    @page {
+      size: var(--label-width) var(--label-height);
+      margin: 0;
+    }
+    * { box-sizing: border-box; }
+    html, body { margin: 0; padding: 0; background: #fff; }
+    body { font: 13px/1.4 -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Arial, sans-serif; color: #212529; }
+
+    /* ============ TWO-COLUMN PREVIEW LAYOUT ============ */
+    .preview-container {
+      display: flex;
+      min-height: 100vh;
+    }
+
+    /* LEFT: Settings sidebar */
+    .preview-sidebar {
+      width: 300px;
+      min-width: 260px;
+      flex-shrink: 0;
+      background: #f8f9fa;
+      border-right: 1px solid #dee2e6;
+      padding: 20px 16px;
+      overflow-y: auto;
+      position: sticky;
+      top: 0;
+      height: 100vh;
+    }
+
+    /* RIGHT: Live preview area */
+    .preview-main {
+      flex: 1;
+      min-width: 0;
+      background: #e9ecef;
+      overflow-y: auto;
+    }
+    .preview-strip {
+      padding: 24px 16px;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+    }
+
+    /* ============ SETTINGS BLOCKS ============ */
+    .preview-block {
+      margin-bottom: 20px;
+      padding-bottom: 16px;
+      border-bottom: 1px solid #dee2e6;
+    }
+    .preview-block:last-child {
+      border-bottom: none;
+      margin-bottom: 0;
+      padding-bottom: 0;
+    }
+    .preview-block__title {
+      font-size: 11px;
+      font-weight: 700;
+      color: #6c757d;
+      margin: 0 0 10px;
+      text-transform: uppercase;
+      letter-spacing: 0.05em;
+    }
+    .preview-block__body {
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+    }
+
+    /* Info rows (Block 1) */
+    .preview-block__info-row {
+      display: flex;
+      justify-content: space-between;
+      font-size: 13px;
+    }
+    .preview-block__info-label { color: #6c757d; }
+    .preview-block__info-value { font-weight: 600; color: #212529; }
+
+    /* Visual radio cards for label format (Block 2) */
+    .preview-block__radio-cards {
+      display: flex;
+      gap: 8px;
+    }
+    .preview-radio-card {
+      flex: 1;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      padding: 10px 8px;
+      border: 2px solid #dee2e6;
+      border-radius: 8px;
+      cursor: pointer;
+      transition: border-color 0.15s, background 0.15s;
+      text-align: center;
+    }
+    .preview-radio-card:hover {
+      border-color: #adb5bd;
+    }
+    .preview-radio-card--active {
+      border-color: #0d6efd;
+      background: rgba(13, 110, 253, 0.06);
+    }
+    .preview-radio-card__size {
+      font-size: 16px;
+      font-weight: 700;
+      color: #212529;
+      line-height: 1.2;
+    }
+    .preview-radio-card__unit {
+      font-size: 11px;
+      color: #6c757d;
+      margin-top: 2px;
+    }
+
+    /* Checkbox items (Block 3) */
+    .preview-block__check {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      font-size: 13px;
+      cursor: pointer;
+      padding: 3px 0;
+    }
+    .preview-block__check input[type="checkbox"] {
+      width: 16px;
+      height: 16px;
+      margin: 0;
+      flex-shrink: 0;
+    }
+
+    /* Font size row */
+    .preview-block__font-row {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      font-size: 13px;
+      margin-top: 4px;
+      padding-top: 8px;
+      border-top: 1px solid #e9ecef;
+    }
+    .preview-block__select {
+      padding: 4px 8px;
+      font-size: 13px;
+      border: 1px solid #ced4da;
+      border-radius: 4px;
+      width: 60px;
+    }
+
+    /* Print action block (Block 4) */
+    .preview-block--action {
+      text-align: center;
+    }
+    .preview-block__print-btn {
+      width: 100%;
+      padding: 12px 24px;
+      background: #0d6efd;
+      color: #fff;
+      border: none;
+      border-radius: 8px;
+      font-size: 15px;
+      font-weight: 600;
+      cursor: pointer;
+      transition: background 0.15s;
+    }
+    .preview-block__print-btn:hover {
+      background: #0b5ed7;
+    }
+    .preview-block__hint {
+      display: block;
+      font-size: 11px;
+      color: #6c757d;
+      margin-top: 8px;
+      line-height: 1.4;
+    }
+
+    /* CSS-only tooltip */
+    .preview-tip {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      width: 16px;
+      height: 16px;
+      font-size: 10px;
+      font-weight: 700;
+      color: #6b7280;
+      background: #e5e7eb;
+      border-radius: 50%;
+      cursor: help;
+      position: relative;
+      flex-shrink: 0;
+      vertical-align: middle;
+      margin-left: 4px;
+    }
+    .preview-tip:hover { background: #d1d5db; color: #374151; }
+    .preview-tip:hover::after {
+      content: attr(data-tip);
+      position: absolute;
+      bottom: calc(100% + 8px);
+      left: 50%;
+      transform: translateX(-50%);
+      background: #1f2937;
+      color: #fff;
+      font-size: 12px;
+      font-weight: 400;
+      padding: 8px 12px;
+      border-radius: 6px;
+      white-space: normal;
+      width: 200px;
+      line-height: 1.4;
+      z-index: 300;
+      pointer-events: none;
+      box-shadow: 0 4px 12px rgba(0,0,0,0.15);
+    }
+    .preview-tip:hover::before {
+      content: '';
+      position: absolute;
+      bottom: calc(100% + 4px);
+      left: 50%;
+      transform: translateX(-50%);
+      border: 4px solid transparent;
+      border-top-color: #1f2937;
+      z-index: 301;
+    }
+
+    /* ============ LABEL STYLES ============ */
+    .label {
+      width: var(--label-width);
+      height: var(--label-height);
+      background: #fff;
+      display: flex; flex-direction: column; justify-content: space-between;
+      padding: 1.5mm 1mm 1mm;
+      overflow: hidden;
+      page-break-inside: avoid;
+      page-break-after: always;
+    }
+    .label--barcode-only {
+      justify-content: center;
+    }
+    /* In preview mode - visual separation */
+    .preview-strip .label {
+      margin-bottom: 8px;
+      box-shadow: 0 1px 4px rgba(0,0,0,0.15);
+      border: 1px solid #ccc;
+    }
+    .preview-strip .label:last-child { margin-bottom: 0; }
+
+    /* Header: text left, EAC right */
+    .label-header {
+      display: flex;
+      justify-content: space-between;
+      align-items: flex-start;
+      width: 100%;
+      min-height: 0;
+      flex: 1;
+      overflow: hidden;
+    }
+    .label-text {
+      flex: 1;
+      text-align: left;
+      font-size: 7px;
+      line-height: 1.3;
+      overflow: hidden;
+    }
+    .label-text__line {
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      margin-bottom: 0.3mm;
+    }
+    .label-eac {
+      font-family: Arial, Helvetica, sans-serif;
+      font-size: 18px;
+      font-weight: bold;
+      line-height: 1;
+      text-align: center;
+      margin-left: 2mm;
+      flex-shrink: 0;
+    }
+
+    /* Footer: EAN digits + barcode */
+    .label-footer {
+      width: 100%;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      flex-shrink: 0;
+      margin-top: 1mm;
+      gap: 0.5mm;
+    }
+    .label-ean {
+      font-family: 'Courier New', Courier, monospace;
+      font-size: 5px;
+      letter-spacing: 1px;
+      text-align: center;
+      margin-bottom: 0;
+    }
+    svg.barcode {
+      width: 56mm;
+      height: var(--barcode-height);
+      display: block;
+      flex-shrink: 0;
+    }
+
+    /* Dual-code layout: EAN (left) + DataMatrix/KIZ (right) */
+    .label-footer--dual {
+      flex-direction: row;
+      justify-content: space-between;
+      align-items: flex-end;
+    }
+    .label-barcode-wrap {
+      flex: 1;
+      min-width: 0;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+    }
+    .label-footer--dual svg.barcode {
+      width: 32mm;
+      height: var(--barcode-height);
+    }
+    .label-qr {
+      flex-shrink: 0;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+    }
+    .label-qr canvas {
+      width: 12mm;
+      height: 12mm;
+    }
+    .label-kiz-text {
+      font: 4px 'Courier New', monospace;
+      text-align: center;
+      word-break: break-all;
+      max-width: 14mm;
+      line-height: 1.2;
+    }
+
+    /* ── WB-style KIZ layout: DataMatrix в header, EAN на всю ширину внизу ── */
+    .label--wb-kiz .label-header {
+      min-height: 20mm;
+      align-items: flex-start;
+    }
+    .label-dm-col {
+      flex-shrink: 0;
+      width: 22mm;
+      margin-left: 1mm;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+    }
+    .label-dm-col canvas {
+      width: 20mm;
+      height: 20mm;
+      display: block;
+    }
+    .label-dm-col .label-kiz-text {
+      font: 3.5px/1.15 'Courier New', monospace;
+      text-align: left;
+      word-break: break-all;
+      max-width: 22mm;
+      margin-top: 0.3mm;
+    }
+    .label--wb-kiz svg.barcode {
+      width: 56mm;
+      height: 12mm;
+    }
+    .label--wb-kiz .label-footer {
+      margin-top: 0.5mm;
+    }
+    .label-text__eac-mark {
+      font-family: Arial, Helvetica, sans-serif;
+      font-weight: bold;
+      font-size: 8px;
+      letter-spacing: 1px;
+      margin-top: 0.5mm;
+    }
+
+    /* ── Info button (i) ── */
+    .kiz-info-btn {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      width: 18px; height: 18px;
+      font-size: 11px; font-weight: 700;
+      font-style: italic;
+      color: #2563eb; background: #dbeafe;
+      border: 1px solid #93c5fd;
+      border-radius: 50%;
+      cursor: pointer;
+      margin-left: 4px;
+      vertical-align: middle;
+      flex-shrink: 0;
+      transition: background .15s;
+    }
+    .kiz-info-btn:hover { background: #bfdbfe; }
+
+    /* ── Info modal ── */
+    .kiz-info-overlay {
+      display: none;
+      position: fixed; inset: 0;
+      background: rgba(0,0,0,0.45);
+      z-index: 9000;
+      align-items: center; justify-content: center;
+    }
+    .kiz-info-overlay--visible { display: flex; }
+    .kiz-info-modal {
+      background: #fff;
+      border-radius: 10px;
+      max-width: 420px; width: 90%;
+      padding: 24px;
+      box-shadow: 0 8px 32px rgba(0,0,0,0.25);
+      position: relative;
+    }
+    .kiz-info-modal__close {
+      position: absolute; top: 10px; right: 12px;
+      background: none; border: none;
+      font-size: 20px; color: #9ca3af;
+      cursor: pointer; line-height: 1;
+    }
+    .kiz-info-modal__close:hover { color: #374151; }
+    .kiz-info-modal h3 { margin: 0 0 12px; font-size: 16px; color: #111827; }
+    .kiz-info-modal p, .kiz-info-modal ul {
+      font-size: 13px; color: #374151; line-height: 1.55; margin: 0 0 10px;
+    }
+    .kiz-info-modal ul { padding-left: 18px; }
+    .kiz-info-modal li { margin-bottom: 6px; }
+    .kiz-info-modal__tech {
+      font-size: 10px; color: #9ca3af;
+      border-top: 1px solid #e5e7eb;
+      padding-top: 8px; margin-top: 12px;
+    }
+    .kiz-info-modal__ok {
+      display: block; width: 100%;
+      margin-top: 16px; padding: 8px;
+      background: #2563eb; color: #fff;
+      border: none; border-radius: 6px;
+      font-size: 14px; cursor: pointer;
+    }
+    .kiz-info-modal__ok:hover { background: #1d4ed8; }
+
+    /* KIZ format auto-switch notice */
+    .preview-block__notice {
+      display: none;
+      font-size: 12px;
+      color: #856404;
+      background: #fff3cd;
+      border: 1px solid #ffc107;
+      border-radius: 6px;
+      padding: 6px 10px;
+      margin-top: 8px;
+      line-height: 1.4;
+    }
+    .preview-block__notice--visible { display: block; }
+
+    /* ============ LEGACY MODE (no preview) ============ */
+    .legacy-container { padding: 4mm; }
+    .legacy-hint { color: #666; font-size: 10pt; padding: 4mm 4mm 2mm; }
+    .legacy-labels { display: flex; flex-wrap: wrap; gap: 3mm; }
+    .legacy-labels .label {
+      margin: 0;
+      box-shadow: none;
+      border: 1px dashed #ccc;
+    }
+
+    /* ============ DEBUG ============ */
+    body.is-debug .label { outline: 2px dashed #f00; }
+    .debug-banner { color: #b00; font-size: 10pt; padding: 4mm; background: #ffe0e0; }
+
+    /* ============ SCREEN PREVIEW SCALING ============ */
+    /* HC-2: scale(2) ONLY on .preview-strip .label, never on strip/main/sidebar */
+    @media screen {
+      .preview-strip .label {
+        transform: scale(2);
+        transform-origin: top center;
+        margin-bottom: calc(var(--label-height) + 12px);
+      }
+      .preview-strip .label:last-child {
+        margin-bottom: calc(var(--label-height) / 2);
+      }
+    }
+
+    /* ============ RESPONSIVE: mobile stacking ============ */
+    @media screen and (max-width: 768px) {
+      .preview-container {
+        flex-direction: column;
+      }
+      .preview-sidebar {
+        width: 100%;
+        min-width: auto;
+        height: auto;
+        max-height: 50vh;
+        position: static;
+        border-right: none;
+        border-bottom: 1px solid #dee2e6;
+      }
+      .preview-main {
+        flex: 1;
+        min-height: 50vh;
+      }
+    }
+
+    /* ============ PRINT STYLES ============ */
+    /* HC-3: guarantee sidebar hidden, all transforms reset */
+    @media print {
+      .preview-sidebar, .preview-sidebar * { display: none !important; }
+      .kiz-info-btn, .kiz-info-overlay { display: none !important; }
+      .preview-container { min-height: auto; display: block; }
+      .preview-main { background: #fff; overflow: visible; }
+      .preview-strip {
+        padding: 0; margin: 0; background: #fff;
+        overflow: visible;
+      }
+      .preview-strip .label {
+        margin: 0; box-shadow: none; border: none;
+        transform: none;
+      }
+      .legacy-hint { display: none; }
+      .legacy-labels { gap: 0; }
+      .legacy-labels .label { border: none; }
+    }
+  </style>
+  <script src="{{ url_for('static', filename='vendor/jsbarcode.min.js') }}"></script>
+  {% if with_kiz %}<script src="{{ url_for('static', filename='vendor/bwip-js.min.js') }}"></script>{% endif %}
+  <script>
+    window.__FF_PRINT = {
+      label: {{ (label or '58x40') | tojson }},
+      format: {{ (fmt or 'auto') | tojson }},
+      debug: {{ (debug or False) | tojson }},
+      view: {{ (view or '') | tojson }},
+      kind: {{ (kind or '') | tojson }},
+      printWarehouse: {{ (print_warehouse or False) | tojson }},
+      withKiz: {{ (with_kiz or False) | tojson }},
+      items: {{ items | tojson }}
+    };
+  </script>
+</head>
+<body>
+
+{% if view == 'preview' %}
+  <!-- ============ PREVIEW MODE: two-column layout ============ -->
+  <div class="preview-container">
+    <aside class="preview-sidebar" data-panel>
+
+      <!-- Block 1: What we're printing -->
+      <div class="preview-block">
+        <h3 class="preview-block__title">Что печатаем</h3>
+        <div class="preview-block__body">
+          <div class="preview-block__info-row">
+            <span class="preview-block__info-label">Этикеток:</span>
+            <span class="preview-block__info-value" data-label-count>{{ items|length }}</span>
+          </div>
+          <div class="preview-block__info-row">
+            <span class="preview-block__info-label">Тип:</span>
+            <span class="preview-block__info-value">{% if kind == 'box' %}Короб{% else %}Товар{% endif %}</span>
+          </div>
+        </div>
+      </div>
+
+      <!-- Block 2: Label format (visual radio cards) -->
+      <div class="preview-block">
+        <h3 class="preview-block__title">Формат этикетки</h3>
+        <div class="preview-block__body">
+          <div class="preview-block__radio-cards" data-label-format>
+            <label class="preview-radio-card {% if label != '58x30' %}preview-radio-card--active{% endif %}">
+              <input type="radio" name="label-format" value="58x40"
+                     {% if label != '58x30' %}checked{% endif %} hidden>
+              <span class="preview-radio-card__size">58 &times; 40</span>
+              <span class="preview-radio-card__unit">мм</span>
+            </label>
+            <label class="preview-radio-card {% if label == '58x30' %}preview-radio-card--active{% endif %}">
+              <input type="radio" name="label-format" value="58x30"
+                     {% if label == '58x30' %}checked{% endif %} hidden>
+              <span class="preview-radio-card__size">58 &times; 30</span>
+              <span class="preview-radio-card__unit">мм</span>
+            </label>
+          </div>
+          <div class="preview-block__notice" data-kiz-format-notice>Размер увеличен: КИЗ не помещается на 58×30</div>
+        </div>
+      </div>
+
+      <!-- Block 2b: Barcode format tabs -->
+      <div class="preview-block">
+        <h3 class="preview-block__title">Тип штрих-кода</h3>
+        <div class="preview-block__body">
+          <div class="preview-block__radio-cards" data-barcode-format>
+            <label class="preview-radio-card {% if fmt != 'ean13' and fmt != 'code128' %}preview-radio-card--active{% endif %}">
+              <input type="radio" name="barcode-format" value="auto"
+                     {% if fmt != 'ean13' and fmt != 'code128' %}checked{% endif %} hidden>
+              <span class="preview-radio-card__size">Авто</span>
+              <span class="preview-radio-card__unit">по длине кода</span>
+            </label>
+            <label class="preview-radio-card {% if fmt == 'ean13' %}preview-radio-card--active{% endif %}">
+              <input type="radio" name="barcode-format" value="ean13"
+                     {% if fmt == 'ean13' %}checked{% endif %} hidden>
+              <span class="preview-radio-card__size">EAN-13</span>
+              <span class="preview-radio-card__unit">13 цифр</span>
+            </label>
+            <label class="preview-radio-card {% if fmt == 'code128' %}preview-radio-card--active{% endif %}">
+              <input type="radio" name="barcode-format" value="code128"
+                     {% if fmt == 'code128' %}checked{% endif %} hidden>
+              <span class="preview-radio-card__size">Code-128</span>
+              <span class="preview-radio-card__unit">любой текст</span>
+            </label>
+          </div>
+        </div>
+      </div>
+
+      <!-- Block 3: What to show on label -->
+      <div class="preview-block">
+        <h3 class="preview-block__title">Что показывать на этикетке</h3>
+        <div class="preview-block__body">
+          <label class="preview-block__check">
+            <input type="checkbox" data-field="barcode" checked disabled>
+            <span>Штрих-код</span>
+          </label>
+          <label class="preview-block__check">
+            <input type="checkbox" data-field="name" checked>
+            <span>Наименование</span>
+          </label>
+          <label class="preview-block__check">
+            <input type="checkbox" data-field="brand" {% if kind == 'box' %}checked{% endif %}>
+            <span>Бренд</span>
+          </label>
+          <label class="preview-block__check">
+            <input type="checkbox" data-field="size">
+            <span>Размер</span>
+          </label>
+          <label class="preview-block__check">
+            <input type="checkbox" data-field="color">
+            <span>Цвет</span>
+          </label>
+          <label class="preview-block__check">
+            <input type="checkbox" data-field="manufacturer" {% if kind == 'box' %}checked{% endif %}>
+            <span>Производитель</span>
+          </label>
+          {% if kind == 'box' %}
+          <label class="preview-block__check" data-field-warehouse-wrap>
+            <input type="checkbox" data-field="warehouse" {% if print_warehouse %}checked{% endif %}>
+            <span>Склад назначения</span>
+          </label>
+          {% endif %}
+          <label class="preview-block__check">
+            <input type="checkbox" data-field="eac">
+            <span>Знак EAC</span>
+            <span class="preview-tip" data-tip="Евразийский знак соответствия. Печатается в правом верхнем углу этикетки.">?</span>
+          </label>
+          {% if with_kiz %}
+          <label class="preview-block__check">
+            <input type="checkbox" data-field="kiz" checked>
+            <span>КИЗ / DataMatrix</span>
+            <span class="preview-tip" data-tip="DataMatrix код маркировки рядом с ШК. Одна этикетка на один КИЗ.">?</span>
+            <span class="kiz-info-btn" data-kiz-info-open title="Подробнее о формате">i</span>
+          </label>
+          {% endif %}
+          <div class="preview-block__font-row">
+            <span>Размер шрифта:</span>
+            <select class="preview-block__select" data-fontsize>
+              <option value="1">1</option>
+              <option value="2">2</option>
+              <option value="3">3</option>
+              <option value="4">4</option>
+              <option value="5">5</option>
+              <option value="6">6</option>
+              <option value="7" selected>7</option>
+              <option value="8">8</option>
+              <option value="9">9</option>
+              <option value="10">10</option>
+              <option value="11">11</option>
+              <option value="12">12</option>
+              <option value="13">13</option>
+              <option value="14">14</option>
+              <option value="15">15</option>
+            </select>
+            <span class="preview-tip" data-tip="Размер текста на этикетке в пикселях. 7 — стандартный размер.">?</span>
+          </div>
+        </div>
+      </div>
+
+      <!-- Block 4: Print action -->
+      <div class="preview-block preview-block--action">
+        <button type="button" class="preview-block__print-btn" data-print-btn>Печатать</button>
+        <span class="preview-block__hint">
+          Откроется стандартное окно печати.<br>
+          Масштаб 100%, поля отключены.
+        </span>
+      </div>
+
+    </aside>
+
+    <main class="preview-main">
+      <div class="preview-strip" data-strip>
+        <!-- Labels rendered by JS -->
+      </div>
+    </main>
+  </div>
+
+{% else %}
+  <!-- ============ LEGACY MODE ============ -->
+  <div class="legacy-container">
+    <div class="legacy-hint">Подсказка: в окне печати выберите масштаб 100% и отключите поля.</div>
+    {% if debug %}
+    <div class="debug-banner">DEBUG MODE — авто-печать выключена</div>
+    <pre>items={{ items|length }}, fmt={{ fmt }}, label={{ label }}</pre>
+    {% endif %}
+    <div class="legacy-labels" data-strip>
+      {% for it in items %}
+      <div class="label">
+        <svg class="barcode" data-code="{{ it.code }}"></svg>
+      </div>
+      {% endfor %}
+      {% if debug and (items|length == 0) %}
+      <div class="label"><div style="padding-top:12mm;">NO ITEMS</div></div>
+      {% endif %}
+    </div>
+  </div>
+{% endif %}
+
+<script>
+(function() {
+  var cfg = window.__FF_PRINT || {};
+  var allItems = cfg.items || [];
+  var desiredFormat = String(cfg.format || 'auto').toLowerCase();
+  var labelSize = String(cfg.label || '58x40').toLowerCase();
+  var isPreview = cfg.view === 'preview';
+  var isDebug = cfg.debug;
+  var withKiz = !!cfg.withKiz;
+
+  // Items without KIZ duplication (unique by code) — used when KIZ checkbox is off
+  var uniqueItems = [];
+  (function() {
+    var seen = {};
+    allItems.forEach(function(it) {
+      var key = it.code || '';
+      if (!seen[key]) { seen[key] = true; uniqueItems.push(it); }
+    });
+  })();
+
+  // Barcode height in mm based on label size
+  var barHeightMm = labelSize === '58x30' ? 14 : 18;
+
+  function mmToPx(mm) { return Math.round(mm * 96 / 25.4); }
+
+  function resolveFormat(code) {
+    if (desiredFormat === 'ean13' || desiredFormat === 'ean-13') return 'EAN13';
+    if (desiredFormat === 'code128' || desiredFormat === 'code-128') return 'CODE128';
+    // Auto-detect
+    var clean = (code || '').trim();
+    if (/^\d{13}$/.test(clean)) return 'EAN13';
+    return 'CODE128';
+  }
+
+  function renderBarcode(svg, code) {
+    var fmt = resolveFormat(code);
+    try {
+      JsBarcode(svg, code, {
+        format: fmt,
+        displayValue: true,
+        margin: 0,
+        height: mmToPx(barHeightMm),
+        fontSize: 10,
+        textMargin: 2
+      });
+    } catch (e) {
+      // Fallback to CODE128
+      try {
+        JsBarcode(svg, code, {
+          format: 'CODE128',
+          displayValue: true,
+          margin: 0,
+          height: mmToPx(barHeightMm),
+          fontSize: 10,
+          textMargin: 2
+        });
+      } catch (_) {}
+    }
+  }
+
+  function getSelectedFields() {
+    var fields = {};
+    document.querySelectorAll('[data-panel] input[data-field]').forEach(function(cb) {
+      fields[cb.getAttribute('data-field')] = cb.checked;
+    });
+    return fields;
+  }
+
+  function getTextFontSize() {
+    var sel = document.querySelector('[data-fontsize]');
+    return sel ? parseInt(sel.value, 10) : 7;
+  }
+
+  function getActiveItems(fields) {
+    // HC-3: when KIZ checkbox off → unique items (no duplication)
+    if (!fields.kiz) return uniqueItems;
+    return allItems;
+  }
+
+  function updateLabelCount(count) {
+    var el = document.querySelector('[data-label-count]');
+    if (el) el.textContent = count;
+  }
+
+  function renderDataMatrix(canvas, kizText, hiDpiMm) {
+    if (!kizText || typeof bwipjs === 'undefined') return;
+    try {
+      bwipjs.toCanvas(canvas, {
+        bcid: 'datamatrix',
+        text: kizText,
+        scale: 3,
+        padding: 0,
+      });
+      if (hiDpiMm) {
+        var src = canvas.toDataURL();
+        var targetPx = Math.round(mmToPx(hiDpiMm) * 4);
+        var img = new Image();
+        img.onload = function() {
+          canvas.width = targetPx;
+          canvas.height = targetPx;
+          var ctx = canvas.getContext('2d');
+          ctx.imageSmoothingEnabled = false;
+          ctx.drawImage(img, 0, 0, targetPx, targetPx);
+        };
+        img.src = src;
+      }
+    } catch (e) {
+      // Silently fail — canvas stays blank
+    }
+  }
+
+  function renderPreviewStrip() {
+    var strip = document.querySelector('[data-strip]');
+    if (!strip) return;
+    strip.innerHTML = '';
+
+    var fields = getSelectedFields();
+    var items = getActiveItems(fields);
+    var showKiz = !!fields.kiz;
+    updateLabelCount(items.length);
+
+    items.forEach(function(item) {
+      var label = document.createElement('div');
+      label.className = 'label';
+
+      var itemHasKiz = showKiz && item.kiz;
+
+      // Check if any header content will be shown
+      var hasHeaderContent = fields.eac ||
+        (fields.name && item.name) ||
+        (fields.brand && item.brand) ||
+        (fields.size && item.size) ||
+        (fields.color && item.color) ||
+        (fields.manufacturer && item.manufacturer) ||
+        (fields.warehouse && item.warehouse);
+
+      if (itemHasKiz) {
+        // ── WB-KIZ LAYOUT: text+DM in header, full-width EAN in footer ──
+        label.classList.add('label--wb-kiz');
+
+        var header = document.createElement('div');
+        header.className = 'label-header';
+
+        // Text block (left)
+        var textBlock = document.createElement('div');
+        textBlock.className = 'label-text';
+        textBlock.style.fontSize = getTextFontSize() + 'px';
+
+        if (fields.name && item.name) {
+          var line = document.createElement('div');
+          line.className = 'label-text__line';
+          line.textContent = item.name;
+          textBlock.appendChild(line);
+        }
+        if (fields.brand && item.brand) {
+          var line = document.createElement('div');
+          line.className = 'label-text__line';
+          line.textContent = item.brand;
+          textBlock.appendChild(line);
+        }
+        if (fields.size && item.size) {
+          var line = document.createElement('div');
+          line.className = 'label-text__line';
+          line.textContent = 'Размер: ' + item.size;
+          textBlock.appendChild(line);
+        }
+        if (fields.color && item.color) {
+          var line = document.createElement('div');
+          line.className = 'label-text__line';
+          line.textContent = 'Цвет: ' + item.color;
+          textBlock.appendChild(line);
+        }
+        if (fields.manufacturer && item.manufacturer) {
+          var line = document.createElement('div');
+          line.className = 'label-text__line';
+          line.textContent = item.manufacturer;
+          textBlock.appendChild(line);
+        }
+        if (fields.warehouse && item.warehouse) {
+          var line = document.createElement('div');
+          line.className = 'label-text__line';
+          line.textContent = 'Склад: ' + item.warehouse;
+          textBlock.appendChild(line);
+        }
+        if (fields.eac) {
+          var eacLine = document.createElement('div');
+          eacLine.className = 'label-text__line label-text__eac-mark';
+          eacLine.textContent = 'EAC';
+          textBlock.appendChild(eacLine);
+        }
+
+        header.appendChild(textBlock);
+
+        // DataMatrix column (right)
+        var dmCol = document.createElement('div');
+        dmCol.className = 'label-dm-col';
+        var canvas = document.createElement('canvas');
+        dmCol.appendChild(canvas);
+        renderDataMatrix(canvas, item.kiz, 20);
+        var kizTextEl = document.createElement('div');
+        kizTextEl.className = 'label-kiz-text';
+        kizTextEl.textContent = item.kiz || '';
+        dmCol.appendChild(kizTextEl);
+        header.appendChild(dmCol);
+
+        label.appendChild(header);
+
+        // Footer: full-width EAN barcode
+        var footer = document.createElement('div');
+        footer.className = 'label-footer';
+        var eanDigits = document.createElement('div');
+        eanDigits.className = 'label-ean';
+        eanDigits.textContent = item.code || '';
+        footer.appendChild(eanDigits);
+        var svg = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
+        svg.setAttribute('class', 'barcode');
+        footer.appendChild(svg);
+        renderBarcodeNoText(svg, item.code, 12);
+        label.appendChild(footer);
+
+      } else if (!hasHeaderContent) {
+        // Only barcode - center vertically
+        label.classList.add('label--barcode-only');
+
+        var footer = document.createElement('div');
+        footer.className = 'label-footer';
+        var eanDigits = document.createElement('div');
+        eanDigits.className = 'label-ean';
+        eanDigits.textContent = item.code || '';
+        footer.appendChild(eanDigits);
+        var svg = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
+        svg.setAttribute('class', 'barcode');
+        footer.appendChild(svg);
+        renderBarcodeNoText(svg, item.code);
+        label.appendChild(footer);
+
+      } else {
+        // === STANDARD HEADER: text left + EAC right ===
+        var header = document.createElement('div');
+        header.className = 'label-header';
+
+        var textBlock = document.createElement('div');
+        textBlock.className = 'label-text';
+        textBlock.style.fontSize = getTextFontSize() + 'px';
+
+        if (fields.name && item.name) {
+          var line = document.createElement('div');
+          line.className = 'label-text__line';
+          line.textContent = item.name;
+          textBlock.appendChild(line);
+        }
+        if (fields.brand && item.brand) {
+          var line = document.createElement('div');
+          line.className = 'label-text__line';
+          line.textContent = item.brand;
+          textBlock.appendChild(line);
+        }
+        if (fields.size && item.size) {
+          var line = document.createElement('div');
+          line.className = 'label-text__line';
+          line.textContent = 'Размер: ' + item.size;
+          textBlock.appendChild(line);
+        }
+        if (fields.color && item.color) {
+          var line = document.createElement('div');
+          line.className = 'label-text__line';
+          line.textContent = 'Цвет: ' + item.color;
+          textBlock.appendChild(line);
+        }
+        if (fields.manufacturer && item.manufacturer) {
+          var line = document.createElement('div');
+          line.className = 'label-text__line';
+          line.textContent = item.manufacturer;
+          textBlock.appendChild(line);
+        }
+        if (fields.warehouse && item.warehouse) {
+          var line = document.createElement('div');
+          line.className = 'label-text__line';
+          line.textContent = 'Склад: ' + item.warehouse;
+          textBlock.appendChild(line);
+        }
+
+        header.appendChild(textBlock);
+
+        if (fields.eac) {
+          var eac = document.createElement('div');
+          eac.className = 'label-eac';
+          eac.textContent = 'EAC';
+          header.appendChild(eac);
+        }
+
+        label.appendChild(header);
+
+        // Footer: standard single barcode
+        var footer = document.createElement('div');
+        footer.className = 'label-footer';
+        var eanDigits = document.createElement('div');
+        eanDigits.className = 'label-ean';
+        eanDigits.textContent = item.code || '';
+        footer.appendChild(eanDigits);
+        var svg = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
+        svg.setAttribute('class', 'barcode');
+        footer.appendChild(svg);
+        renderBarcodeNoText(svg, item.code);
+        label.appendChild(footer);
+      }
+
+      strip.appendChild(label);
+    });
+  }
+
+  // Render barcode without text (digits shown separately above)
+  function renderBarcodeNoText(svg, code, heightMmOverride) {
+    var hMm = heightMmOverride || barHeightMm;
+    var fmt = resolveFormat(code);
+    try {
+      JsBarcode(svg, code, {
+        format: fmt,
+        displayValue: false,
+        margin: 0,
+        height: mmToPx(hMm)
+      });
+    } catch (e) {
+      try {
+        JsBarcode(svg, code, {
+          format: 'CODE128',
+          displayValue: false,
+          margin: 0,
+          height: mmToPx(hMm)
+        });
+      } catch (_) {}
+    }
+  }
+
+  function renderLegacyBarcodes() {
+    document.querySelectorAll('svg.barcode[data-code]').forEach(function(svg) {
+      renderBarcode(svg, svg.getAttribute('data-code'));
+    });
+  }
+
+  function init() {
+    if (isDebug) {
+      document.body.classList.add('is-debug');
+    }
+
+    if (isPreview) {
+      var whWrap = document.querySelector('[data-field-warehouse-wrap]');
+      var whInput = whWrap ? whWrap.querySelector('input[data-field="warehouse"]') : null;
+      var hasWarehouse = allItems.some(function(item) { return item && item.warehouse; });
+      if (whInput) {
+        whInput.checked = !!cfg.printWarehouse;
+        if (!hasWarehouse) {
+          whInput.checked = false;
+          whInput.disabled = true;
+          if (whWrap) whWrap.style.display = 'none';
+        }
+      } else if (whWrap && !hasWarehouse) {
+        whWrap.style.display = 'none';
+      }
+
+      // HC-4: force 58x40 when KIZ enabled + 58x30 selected
+      var kizFormatNotice = document.querySelector('[data-kiz-format-notice]');
+      function applyLabelSize(newLabel) {
+        labelSize = newLabel;
+        barHeightMm = newLabel === '58x30' ? 14 : 18;
+        var root = document.documentElement;
+        root.style.setProperty('--label-height', newLabel === '58x30' ? '30mm' : '40mm');
+        root.style.setProperty('--barcode-height', newLabel === '58x30' ? '14mm' : '18mm');
+      }
+      function syncLabelFormatCards(activeValue) {
+        var cards = document.querySelectorAll('[data-label-format] .preview-radio-card');
+        cards.forEach(function(card) {
+          var inp = card.querySelector('input');
+          card.classList.toggle('preview-radio-card--active', inp && inp.value === activeValue);
+          if (inp) inp.checked = (inp.value === activeValue);
+        });
+      }
+      function enforceKizFormat() {
+        var fields = getSelectedFields();
+        if (fields.kiz && labelSize === '58x30') {
+          applyLabelSize('58x40');
+          syncLabelFormatCards('58x40');
+          if (kizFormatNotice) kizFormatNotice.classList.add('preview-block__notice--visible');
+          return true;
+        }
+        if (kizFormatNotice) kizFormatNotice.classList.remove('preview-block__notice--visible');
+        return false;
+      }
+
+      // Enforce KIZ format constraints on init, then render strip
+      enforceKizFormat();
+      renderPreviewStrip();
+
+      // Bind checkbox changes (HC-3: KIZ checkbox, HC-4: auto-switch format)
+      document.querySelectorAll('[data-panel] input[data-field]').forEach(function(cb) {
+        cb.addEventListener('change', function() {
+          if (this.getAttribute('data-field') === 'kiz') {
+            enforceKizFormat();
+          }
+          renderPreviewStrip();
+        });
+      });
+
+      // Bind font size selector
+      var fontSel = document.querySelector('[data-fontsize]');
+      if (fontSel) {
+        fontSel.addEventListener('change', renderPreviewStrip);
+      }
+
+      // Bind print button
+      var printBtn = document.querySelector('[data-print-btn]');
+      if (printBtn) {
+        printBtn.addEventListener('click', function() {
+          window.print();
+        });
+      }
+
+      // Bind label format radio cards — update ALL THREE points synchronously
+      var formatRadios = document.querySelectorAll('[data-label-format] input[name="label-format"]');
+      formatRadios.forEach(function(radio) {
+        radio.addEventListener('change', function() {
+          var newLabel = this.value;
+          applyLabelSize(newLabel);
+          // Update visual active state on cards
+          syncLabelFormatCards(newLabel);
+          // HC-4: auto-switch if KIZ + 58x30
+          enforceKizFormat();
+          renderPreviewStrip();
+        });
+      });
+
+      // Bind barcode format tabs — update desiredFormat and re-render
+      var formatTabs = document.querySelectorAll('[data-barcode-format] input[name="barcode-format"]');
+      formatTabs.forEach(function(radio) {
+        radio.addEventListener('change', function() {
+          desiredFormat = this.value;
+          // Update visual active state on cards
+          document.querySelectorAll('[data-barcode-format] .preview-radio-card').forEach(function(card) {
+            card.classList.remove('preview-radio-card--active');
+          });
+          this.closest('.preview-radio-card').classList.add('preview-radio-card--active');
+          renderPreviewStrip();
+        });
+      });
+    } else {
+      // Legacy mode: render barcodes and auto-print
+      renderLegacyBarcodes();
+      if (!isDebug) {
+        requestAnimationFrame(function() {
+          setTimeout(function() {
+            try { window.print(); } catch (_) {}
+          }, 150);
+        });
+      }
+    }
+  }
+
+  if (document.readyState === 'loading') {
+    document.addEventListener('DOMContentLoaded', init);
+  } else {
+    init();
+  }
+})();
+</script>
+
+{% if with_kiz %}
+<div class="kiz-info-overlay" data-kiz-info-overlay>
+  <div class="kiz-info-modal">
+    <button class="kiz-info-modal__close" data-kiz-info-close>&times;</button>
+    <h3>Про этикетку ШК + КИЗ</h3>
+    <p style="font-size:11px;color:#6b7280;margin-bottom:10px;">Актуально на: 23 февраля 2026</p>
+    <ul>
+      <li>Эта этикетка сделана как обычно печатают для WB на складах: крупный код маркировки справа сверху, штрих-код товара внизу на всю ширину.</li>
+      <li>У разных фулфилментов и роликов на YouTube внешний вид может отличаться — это нормально. Мы держим формат, который стабильно сканируется на складе.</li>
+      <li>Если у вас другой шаблон или принтер — напишите в поддержку, мы подстроим формат под ваш поток.</li>
+    </ul>
+    <div class="kiz-info-modal__tech">Для инженеров: DataMatrix рисуется из kiz_raw, размер ~20 мм, включается только при 58&times;40 и включённом чекбоксе КИЗ.</div>
+    <button class="kiz-info-modal__ok" data-kiz-info-close>Понятно</button>
+  </div>
+</div>
+<script>
+(function() {
+  var overlay = document.querySelector('[data-kiz-info-overlay]');
+  if (!overlay) return;
+  var openBtns = document.querySelectorAll('[data-kiz-info-open]');
+  var closeBtns = overlay.querySelectorAll('[data-kiz-info-close]');
+  function open() { overlay.classList.add('kiz-info-overlay--visible'); }
+  function close() { overlay.classList.remove('kiz-info-overlay--visible'); }
+  openBtns.forEach(function(b) { b.addEventListener('click', function(e) { e.preventDefault(); e.stopPropagation(); open(); }); });
+  closeBtns.forEach(function(b) { b.addEventListener('click', close); });
+  overlay.addEventListener('click', function(e) { if (e.target === overlay) close(); });
+  document.addEventListener('keydown', function(e) { if (e.key === 'Escape') close(); });
+})();
+</script>
+{% endif %}
+
+    <link rel="stylesheet" href="/static/css/cookie_consent.css">
+    <script src="/static/js/cookie_consent.js" defer></script>
+</body>
+</html>

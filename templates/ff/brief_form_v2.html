@@ -1,0 +1,2264 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+    <link rel="shortcut icon" href="/static/favicon.ico?v=v2" />
+    <link rel="apple-touch-icon" sizes="180x180" href="/static/apple-touch-icon.png?v=v2" />
+    <meta name="apple-mobile-web-app-title" content="FF_Lite" />
+    <link rel="manifest" href="/static/site.webmanifest?v=v2" />
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <meta name="csrf-token" content="{{ csrf_token }}">
+    <title>
+        {% if ff2_is_mock %}
+            Заявка v2 (макет)
+        {% else %}
+            {{ 'Заявка — новая' if is_new else ('Заявка #' ~ brief.id) }}
+        {% endif %}
+    </title>
+    <link rel="stylesheet" href="{{ url_for('static', filename='css/styles.css') }}">
+    {% if stale_guard_enabled %}
+    <link rel="stylesheet" href="{{ url_for('static', filename='css/ff_briefs_stale_guard.css') }}">
+    {% endif %}
+    <style>
+        /* === BRIEF_FORM_V2 STYLES === */
+
+        .modal-overlay {
+            position: fixed;
+            inset: 0;
+            background: rgba(0,0,0,0.4);
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            z-index: 3000;
+        }
+        .modal-overlay[hidden] { display: none; }
+        .modal {
+            background: #fff;
+            border-radius: 10px;
+            box-shadow: 0 20px 60px rgba(0,0,0,0.25);
+        }
+        .ff2-topline {
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            gap: 12px;
+            margin: 12px 0 10px;
+            flex-wrap: wrap;
+        }
+        .ff2-topline-nav {
+            display: flex;
+            align-items: center;
+            gap: 12px;
+            font-size: 13px;
+        }
+        .ff2-topline label,
+        .ff2-topline a {
+            margin: 0;
+        }
+        .ff2-topline-title {
+            font-size: 13px;
+            color: #475569;
+            font-weight: 600;
+        }
+
+        /* Группа кнопок действий */
+        .ff2-actions-group {
+            display: flex;
+            flex-wrap: wrap;
+            gap: 8px;
+            align-items: center;
+        }
+        .ff2-actions-group .btn {
+            white-space: nowrap;
+        }
+        .ff2-actions-common {
+            display: flex;
+            flex-wrap: wrap;
+            gap: 8px;
+            margin-left: auto;
+        }
+        /* AI modal styles (заимствованы из v1) */
+        .ff-ai-modal-fullscreen {
+            width: 90vw;
+            max-width: 1200px;
+            height: 90vh;
+            max-height: 90vh;
+            overflow: hidden;
+        }
+        .ff-ai-modal__header {
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            padding: 16px 20px;
+            border-bottom: 1px solid #e2e8f0;
+        }
+        .ff-ai-modal__header h4 { font-size: 1.25rem; margin: 0; color: #1e293b; }
+        .ff-ai-modal__body {
+            padding: 20px;
+            overflow: auto;
+            height: calc(90vh - 160px);
+        }
+        .ff-ai-modal__footer {
+            padding: 12px 20px;
+            border-top: 1px solid #e2e8f0;
+            display: flex;
+            justify-content: flex-end;
+            gap: 8px;
+        }
+        .ff-ai-progress-bar {
+            width: 100%;
+            height: 8px;
+            background: #e2e8f0;
+            border-radius: 999px;
+            overflow: hidden;
+            margin-bottom: 12px;
+        }
+        .ff-ai-progress-bar__fill {
+            height: 100%;
+            width: 10%;
+            background: linear-gradient(90deg, #2563eb, #1d4ed8);
+            border-radius: 999px;
+            transition: width 0.3s ease;
+        }
+        .ff-ai-progress-text {
+            margin: 0 0 16px 0;
+            color: #475569;
+            font-size: 14px;
+        }
+        .ff-ai-summary { display: flex; align-items: center; gap: 12px; margin-bottom: 24px; font-size: 18px; }
+        .ff2-ai-summary-text {
+            font-size: 17px;
+            line-height: 1.55;
+            font-weight: 500;
+        }
+        .ff-ai-block { margin-bottom: 28px; }
+        .ff-ai-block h5,
+        .ff2-ai-section-title {
+            margin: 16px 0 12px 0;
+            font-size: 15px;
+            color: #1e293b;
+            font-weight: 600;
+        }
+        .ff-ai-list { list-style: none; padding: 0; margin: 0; display: grid; gap: 12px; }
+        .ff-ai-list li,
+        .ff2-ai-note,
+        .ff2-ai-rule {
+            padding: 12px;
+            border: 1px solid #e2e8f0;
+            border-radius: 10px;
+            background: #fff;
+            box-shadow: 0 10px 30px -20px rgba(0, 0, 0, 0.2);
+            color: #0f172a;
+            font-size: 14px;
+            line-height: 1.45;
+            font-weight: 400;
+        }
+        .ff-ai-list li:hover { background: #f8fafc; }
+        .ff-ai-spinner { padding: 12px 0; color: #475569; font-size: 16px; text-align: center; }
+
+        /* Фото в ячейке */
+        .ff2-photo-cell {
+            display: flex;
+            align-items: center;
+            justify-content: center;
+        }
+        .ff2-photo-thumb {
+            width: 40px;
+            height: 40px;
+            object-fit: cover;
+            border-radius: 4px;
+            border: 1px solid #e2e8f0;
+        }
+        .ff2-no-photo {
+            width: 40px;
+            height: 40px;
+            background: #f1f5f9;
+            border: 1px dashed #cbd5e1;
+            border-radius: 4px;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            font-size: 10px;
+            color: #94a3b8;
+        }
+
+        /* Кнопка распределения в строке */
+        .ff2-distribution-btn {
+            background: #eff6ff;
+            border: 1px solid #bfdbfe;
+            color: #2563eb;
+            padding: 4px 8px;
+            border-radius: 4px;
+            cursor: pointer;
+            font-size: 12px;
+            white-space: nowrap;
+        }
+        .ff2-distribution-btn:hover {
+            background: #dbeafe;
+        }
+
+        /* Оранжевые кнопки-помощь (? в панели действий) */
+        .ff2-help-btn-orange {
+            background: #f97316;
+            border: none;
+            color: #fff;
+            width: 24px;
+            height: 24px;
+            border-radius: 50%;
+            cursor: pointer;
+            font-size: 14px;
+            font-weight: bold;
+            line-height: 1;
+            padding: 0;
+        }
+        .ff2-help-btn-orange:hover {
+            background: #ea580c;
+        }
+
+        /* Кнопки-иконки в ячейках */
+        .ff2-icon-btn {
+            background: none;
+            border: none;
+            cursor: pointer;
+            padding: 4px;
+            border-radius: 4px;
+            font-size: 16px;
+            line-height: 1;
+        }
+        .ff2-icon-btn:hover {
+            background: #e2e8f0;
+        }
+        .ff2-icon-btn--kiz {
+            color: #7c3aed;
+        }
+        .ff2-icon-btn--delete {
+            color: #dc2626;
+        }
+
+        /* Статусные бейджи */
+        .ff2-status-badge {
+            display: inline-flex;
+            align-items: center;
+            justify-content: center;
+            width: 24px;
+            height: 24px;
+            border-radius: 50%;
+            font-size: 14px;
+        }
+        .ff2-status-badge--ok {
+            background: #dcfce7;
+            color: #16a34a;
+        }
+        .ff2-status-badge--warning {
+            background: #fef3c7;
+            color: #d97706;
+        }
+        .ff2-status-badge--error {
+            background: #fee2e2;
+            color: #dc2626;
+        }
+
+        /* v2: btn-secondary — серый вместо оранжевого */
+        .ff2-container .btn-secondary {
+            background: #6b7280;
+            color: #fff;
+        }
+        .ff2-container .btn-secondary:hover {
+            background: #4b5563;
+            transform: translateY(-2px);
+            box-shadow: 0 5px 15px rgba(107, 114, 128, 0.3);
+        }
+        /* Скрываем колонку КИЗ в таблице v2 */
+        .ff2-col-kiz,
+        .ff2-col-kiz-header {
+            display: none;
+        }
+
+        /* Контент вкладок */
+        .ff2-tab-content {
+            display: none;
+        }
+        .ff2-tab-content.active {
+            display: block;
+        }
+        /* Photo overlay (увеличение) */
+        .ff2-photo-overlay {
+            position: fixed;
+            top: 0;
+            left: 0;
+            right: 0;
+            bottom: 0;
+            z-index: 9999;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+        }
+        .ff2-photo-overlay[hidden] {
+            display: none;
+        }
+        .ff2-photo-overlay__backdrop {
+            position: absolute;
+            top: 0;
+            left: 0;
+            right: 0;
+            bottom: 0;
+            background: rgba(0,0,0,0.7);
+        }
+        .ff2-photo-overlay__content {
+            position: relative;
+            max-width: 90vw;
+            max-height: 90vh;
+        }
+        .ff2-photo-overlay__content img {
+            max-width: 100%;
+            max-height: 85vh;
+            border-radius: 8px;
+            box-shadow: 0 4px 20px rgba(0,0,0,0.3);
+        }
+        .ff2-photo-overlay__close {
+            position: absolute;
+            top: -12px;
+            right: -12px;
+            width: 32px;
+            height: 32px;
+            border-radius: 50%;
+            background: #fff;
+            border: none;
+            font-size: 20px;
+            cursor: pointer;
+            box-shadow: 0 2px 8px rgba(0,0,0,0.2);
+        }
+        .ff2-photo-overlay__close:hover {
+            background: #f1f5f9;
+        }
+
+        /* Кнопка загрузки фото в ячейке */
+        .ff2-photo-upload-btn {
+            background: #eff6ff;
+            border: 1px solid #bfdbfe;
+            color: #2563eb;
+            padding: 4px 8px;
+            border-radius: 4px;
+            cursor: pointer;
+            font-size: 11px;
+            white-space: nowrap;
+        }
+        .ff2-photo-upload-btn:hover {
+            background: #dbeafe;
+        }
+
+        /* Редактируемая ячейка */
+        .ff2-editable {
+            cursor: text;
+            min-width: 60px;
+            position: relative;
+        }
+        .ff2-editable:hover {
+            background: #f8fafc;
+        }
+        .ff2-editable .ff2-cell-editor {
+            position: absolute;
+            inset: 0;
+            width: 100%;
+            padding: 4px;
+            border: 1px solid #3b82f6;
+            border-radius: 4px;
+            font-size: inherit;
+            font-family: inherit;
+            box-sizing: border-box;
+        }
+        .ff2-editable .ff2-cell-editor:focus {
+            outline: none;
+            box-shadow: 0 0 0 2px rgba(59, 130, 246, 0.3);
+        }
+        /* Шапка заявки */
+        .ff2-brief-header {
+            background: #fff;
+            border: 1px solid #e2e8f0;
+            border-radius: 8px;
+            padding: 16px;
+            margin-bottom: 12px;
+            position: relative;
+        }
+        .ff2-brief-header__title-row {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            margin-bottom: 16px;
+        }
+        .ff2-brief-header__title {
+            font-size: 16px;
+            font-weight: 600;
+            color: #1e293b;
+            margin: 0;
+        }
+        .ff2-brief-header__toggle {
+            background: none;
+            border: none;
+            color: #2563eb;
+            cursor: pointer;
+            font-size: 13px;
+            padding: 4px 8px;
+        }
+        .ff2-brief-header__toggle:hover {
+            text-decoration: underline;
+        }
+        .ff2-brief-header__content {
+            transition: max-height 0.3s ease, opacity 0.3s ease;
+        }
+        .ff2-brief-header.collapsed .ff2-brief-header__content {
+            max-height: 0;
+            opacity: 0;
+            overflow: hidden;
+        }
+        .ff2-brief-header.collapsed .ff2-brief-header__title-row {
+            margin-bottom: 0;
+        }
+        .ff2-brief-header__grid {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
+            gap: 16px;
+        }
+        .ff2-brief-header__field {
+            display: flex;
+            flex-direction: column;
+            gap: 4px;
+        }
+        .ff2-brief-header__field.ff2-field-full {
+            grid-column: 1 / -1;
+        }
+        .ff2-brief-header__label {
+            font-size: 13px;
+            color: #64748b;
+            font-weight: 500;
+        }
+        .ff2-brief-header__label .required {
+            color: #dc2626;
+        }
+        .ff2-brief-header__input,
+        .ff2-brief-header__select,
+        .ff2-brief-header__textarea {
+            padding: 8px 12px;
+            border: 1px solid #e2e8f0;
+            border-radius: 6px;
+            font-size: 14px;
+            background: #fff;
+            transition: border-color 0.2s;
+        }
+        .ff2-brief-header__input:focus,
+        .ff2-brief-header__select:focus,
+        .ff2-brief-header__textarea:focus {
+            outline: none;
+            border-color: #3b82f6;
+            box-shadow: 0 0 0 3px rgba(59, 130, 246, 0.1);
+        }
+        .ff2-brief-header__textarea {
+            resize: vertical;
+            min-height: 60px;
+        }
+        .ff2-brief-header__row {
+            display: flex;
+            gap: 12px;
+            align-items: flex-end;
+        }
+        .ff2-brief-header__row .ff2-brief-header__field {
+            flex: 1;
+        }
+        /* Inline-валидация полей */
+        .ff2-brief-header__input.is-invalid {
+            border-color: #dc2626;
+            box-shadow: 0 0 0 3px rgba(220, 38, 38, 0.1);
+        }
+        .ff2-field-error {
+            font-size: 12px;
+            color: #dc2626;
+            margin-top: 2px;
+            line-height: 1.3;
+        }
+        .ff2-hint-icon {
+            display: inline-flex;
+            align-items: center;
+            justify-content: center;
+            width: 15px;
+            height: 15px;
+            border-radius: 50%;
+            background: #e2e8f0;
+            color: #64748b;
+            font-size: 10px;
+            font-weight: 700;
+            cursor: help;
+            margin-left: 4px;
+            vertical-align: middle;
+            position: relative;
+        }
+        .ff2-hint-icon[data-tooltip]::after {
+            content: attr(data-tooltip);
+            position: absolute;
+            left: 50%;
+            bottom: calc(100% + 6px);
+            transform: translateX(-50%);
+            background: #1e293b;
+            color: #f8fafc;
+            font-size: 12px;
+            font-weight: 400;
+            line-height: 1.4;
+            padding: 8px 12px;
+            border-radius: 6px;
+            white-space: normal;
+            width: 260px;
+            z-index: 100;
+            pointer-events: none;
+            opacity: 0;
+            transition: opacity 0.15s;
+        }
+        .ff2-hint-icon[data-tooltip]:hover::after,
+        .ff2-hint-icon[data-tooltip]:focus::after {
+            opacity: 1;
+        }
+        /* Комментарий растягивается до конца строки */
+        .ff2-field-comment {
+            grid-column: span 2;
+        }
+        @media (max-width: 900px) {
+            .ff2-field-comment {
+                grid-column: 1 / -1;
+            }
+        }
+        /* === FULLSCREEN IMPORT MODAL === */
+        .ff2-import-modal-overlay {
+            position: fixed;
+            inset: 0;
+            z-index: 10000;
+            display: none;
+            background: rgba(0, 0, 0, 0.6);
+        }
+        .ff2-import-modal-overlay.active {
+            display: flex;
+            align-items: center;
+            justify-content: center;
+        }
+        .ff2-import-modal {
+            position: relative;
+            width: 95vw;
+            max-width: 95vw;
+            height: 90vh;
+            max-height: 90vh;
+            background: #fff;
+            border-radius: 12px;
+            display: flex;
+            flex-direction: column;
+            box-shadow: 0 25px 50px -12px rgba(0, 0, 0, 0.25);
+            overflow: hidden;
+        }
+        .ff2-import-modal__header {
+            flex-shrink: 0;
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            padding: 16px 24px;
+            background: #f8fafc;
+            border-bottom: 1px solid #e2e8f0;
+        }
+        .ff2-import-modal__title {
+            font-size: 18px;
+            font-weight: 600;
+            color: #1e293b;
+            margin: 0;
+        }
+        .ff2-import-modal__close {
+            width: 32px;
+            height: 32px;
+            border: none;
+            background: #e2e8f0;
+            border-radius: 50%;
+            font-size: 20px;
+            color: #64748b;
+            cursor: pointer;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            transition: background 0.2s, color 0.2s;
+        }
+        .ff2-import-modal__close:hover {
+            background: #cbd5e1;
+            color: #1e293b;
+        }
+        .ff2-import-modal__body {
+            flex: 1 1 auto;
+            overflow-y: auto;
+            padding: 24px;
+        }
+        .ff2-import-modal__footer {
+            flex-shrink: 0;
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            padding: 16px 24px;
+            background: #f8fafc;
+            border-top: 1px solid #e2e8f0;
+            gap: 16px;
+        }
+        .ff2-import-modal__footer-left {
+            display: flex;
+            align-items: center;
+            gap: 8px;
+        }
+        .ff2-import-modal__footer-right {
+            display: flex;
+            gap: 8px;
+        }
+        /* Summary tags */
+        .ff2-import-summary {
+            display: flex;
+            flex-wrap: wrap;
+            gap: 12px;
+            margin-bottom: 16px;
+        }
+        .ff2-import-tag {
+            display: inline-flex;
+            align-items: center;
+            padding: 6px 12px;
+            background: #eff6ff;
+            border: 1px solid #bfdbfe;
+            border-radius: 6px;
+            font-size: 13px;
+            color: #1e40af;
+        }
+        .ff2-import-tag strong {
+            margin-left: 4px;
+        }
+        /* Error alert */
+        .ff2-import-error {
+            padding: 12px 16px;
+            background: #fef2f2;
+            border: 1px solid #fecaca;
+            border-radius: 8px;
+            color: #b91c1c;
+            margin-bottom: 16px;
+        }
+        /* Meta sections */
+        .ff2-import-meta {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
+            gap: 16px;
+            margin-bottom: 20px;
+        }
+        .ff2-import-meta-section h5 {
+            font-size: 14px;
+            font-weight: 600;
+            color: #475569;
+            margin: 0 0 8px 0;
+        }
+        .ff2-import-meta-list {
+            list-style: none;
+            margin: 0;
+            padding: 0;
+        }
+        .ff2-import-meta-list li {
+            font-size: 13px;
+            color: #64748b;
+            padding: 4px 0;
+        }
+        .ff2-import-meta-list:empty::after {
+            content: '—';
+            color: #94a3b8;
+        }
+        /* Preview table */
+        .ff2-import-preview-header {
+            display: flex;
+            justify-content: space-between;
+            align-items: baseline;
+            margin-bottom: 12px;
+        }
+        .ff2-import-preview-header h5 {
+            font-size: 14px;
+            font-weight: 600;
+            color: #1e293b;
+            margin: 0;
+        }
+        .ff2-import-preview-header span {
+            font-size: 12px;
+            color: #94a3b8;
+        }
+        .ff2-import-preview-table {
+            border: 1px solid #e2e8f0;
+            border-radius: 8px;
+            overflow: auto;
+            max-height: 50vh;
+        }
+        .ff2-import-preview-table table {
+            width: 100%;
+            border-collapse: collapse;
+            font-size: 13px;
+        }
+        .ff2-import-preview-table thead {
+            position: sticky;
+            top: 0;
+            background: #f8fafc;
+            z-index: 1;
+        }
+        .ff2-import-preview-table th,
+        .ff2-import-preview-table td {
+            padding: 8px 12px;
+            text-align: left;
+            border-bottom: 1px solid #e2e8f0;
+            white-space: nowrap;
+        }
+        .ff2-import-preview-table th {
+            font-weight: 600;
+            color: #475569;
+        }
+        .ff2-import-preview-table td {
+            color: #1e293b;
+        }
+        .ff2-import-preview-table tr:last-child td {
+            border-bottom: none;
+        }
+        .ff2-import-preview-table .row-problem {
+            color: #b91c1c;
+            font-size: 12px;
+        }
+        /* Checkbox label */
+        .ff2-checkbox-label {
+            display: inline-flex;
+            align-items: center;
+            gap: 6px;
+            font-size: 14px;
+            color: #475569;
+            cursor: pointer;
+        }
+        .ff2-checkbox-label input {
+            width: 16px;
+            height: 16px;
+        }
+        /* Body scroll lock when modal open */
+        body.ff2-modal-open {
+            overflow: hidden;
+        }
+        /* === NOMENCLATURE MODAL STYLES === */
+        .ff2-nom-modal-overlay {
+            position: fixed;
+            inset: 0;
+            z-index: 10000;
+            display: none;
+            background: rgba(0, 0, 0, 0.6);
+        }
+        .ff2-nom-modal-overlay.active {
+            display: flex;
+            align-items: center;
+            justify-content: center;
+        }
+        .ff2-nom-modal {
+            position: relative;
+            width: 95vw;
+            max-width: 95vw;
+            height: 90vh;
+            max-height: 90vh;
+            background: #fff;
+            border-radius: 12px;
+            display: flex;
+            flex-direction: column;
+            box-shadow: 0 25px 50px -12px rgba(0, 0, 0, 0.25);
+        }
+        .ff2-nom-modal__header {
+            flex-shrink: 0;
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            padding: 16px 24px;
+            border-bottom: 1px solid #e2e8f0;
+        }
+        .ff2-nom-modal__title {
+            font-size: 18px;
+            font-weight: 600;
+            color: #1e293b;
+            margin: 0;
+        }
+        .ff2-nom-modal__close {
+            width: 32px;
+            height: 32px;
+            border: none;
+            background: #e2e8f0;
+            border-radius: 50%;
+            font-size: 20px;
+            line-height: 1;
+            cursor: pointer;
+            color: #64748b;
+            transition: background 0.15s, color 0.15s;
+        }
+        .ff2-nom-modal__close:hover {
+            background: #cbd5e1;
+            color: #1e293b;
+        }
+        .ff2-nom-modal__body {
+            flex: 1 1 auto;
+            overflow-y: auto;
+            padding: 24px;
+        }
+        .ff2-nom-modal__footer {
+            flex-shrink: 0;
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            padding: 16px 24px;
+            border-top: 1px solid #e2e8f0;
+            background: #f8fafc;
+        }
+        .ff2-nom-modal__footer-left {
+            display: flex;
+            align-items: center;
+            gap: 12px;
+            color: #64748b;
+            font-size: 14px;
+        }
+        .ff2-nom-modal__footer-right {
+            display: flex;
+            gap: 8px;
+        }
+        /* Toolbar */
+        .ff2-nom-toolbar {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            margin-bottom: 16px;
+            gap: 16px;
+            flex-wrap: wrap;
+        }
+        .ff2-nom-toolbar-right {
+            display: flex;
+            align-items: center;
+            gap: 12px;
+        }
+        .ff2-nom-search-form {
+            display: flex;
+            align-items: center;
+            gap: 8px;
+        }
+        .ff2-nom-search-input {
+            padding: 6px 12px;
+            border: 1px solid #cbd5e1;
+            border-radius: 6px;
+            font-size: 14px;
+            width: 280px;
+            outline: none;
+            transition: border-color 0.15s, box-shadow 0.15s;
+        }
+        .ff2-nom-search-input:focus {
+            border-color: #3b82f6;
+            box-shadow: 0 0 0 3px rgba(59, 130, 246, 0.1);
+        }
+        .ff2-nom-search-input::placeholder {
+            color: #94a3b8;
+        }
+        .ff2-nom-meta {
+            font-size: 14px;
+            color: #64748b;
+        }
+        .ff2-nom-error {
+            padding: 12px 16px;
+            background: #fef2f2;
+            border: 1px solid #fecaca;
+            border-radius: 8px;
+            color: #b91c1c;
+            margin-bottom: 16px;
+        }
+        /* Table */
+        .ff2-nom-table-wrapper {
+            border: 1px solid #e2e8f0;
+            border-radius: 8px;
+            overflow: auto;
+            max-height: 60vh;
+        }
+        .ff2-nom-table {
+            width: 100%;
+            border-collapse: collapse;
+            font-size: 13px;
+        }
+        .ff2-nom-table thead {
+            position: sticky;
+            top: 0;
+            background: #f8fafc;
+            z-index: 1;
+        }
+        .ff2-nom-table th,
+        .ff2-nom-table td {
+            padding: 8px 12px;
+            text-align: left;
+            border-bottom: 1px solid #e2e8f0;
+            white-space: nowrap;
+        }
+        .ff2-nom-table th {
+            font-weight: 600;
+            color: #475569;
+        }
+        .ff2-nom-table td {
+            color: #1e293b;
+        }
+        .ff2-nom-table tr:last-child td {
+            border-bottom: none;
+        }
+        .ff2-nom-table .col-select {
+            width: 40px;
+            text-align: center;
+        }
+        .ff2-nom-table .col-photo {
+            width: 60px;
+        }
+        .ff2-nom-photo-thumb {
+            width: 40px;
+            height: 40px;
+            object-fit: cover;
+            border-radius: 4px;
+            cursor: pointer;
+        }
+        .ff2-nom-no-photo {
+            color: #94a3b8;
+            font-size: 12px;
+        }
+        /* Pager */
+        .ff2-nom-pager {
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            gap: 12px;
+            margin-top: 16px;
+        }
+        .ff2-nom-pager-info {
+            font-size: 14px;
+            color: #64748b;
+        }
+        /* === PREVIOUS BRIEFS MODAL STYLES === */
+        .ff2-prev-modal {
+            width: 95vw;
+            max-width: 95vw;
+            height: 90vh;
+            max-height: 90vh;
+        }
+        .ff2-prev-layout {
+            display: flex;
+            gap: 24px;
+            min-height: 400px;
+        }
+        .ff2-prev-sidebar {
+            flex: 0 0 280px;
+            display: flex;
+            flex-direction: column;
+            border-right: 1px solid #e2e8f0;
+            padding-right: 24px;
+        }
+        .ff2-prev-sidebar__header {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            margin-bottom: 12px;
+        }
+        .ff2-prev-sidebar__title {
+            font-weight: 600;
+            color: #1e293b;
+        }
+        .ff2-prev-list {
+            flex: 1;
+            overflow-y: auto;
+            max-height: 350px;
+        }
+        .ff2-prev-list-meta {
+            font-size: 12px;
+            color: #64748b;
+            margin-top: 8px;
+        }
+        .ff2-prev-brief-btn {
+            display: block;
+            width: 100%;
+            padding: 10px 12px;
+            margin-bottom: 4px;
+            text-align: left;
+            background: #f8fafc;
+            border: 1px solid #e2e8f0;
+            border-radius: 6px;
+            cursor: pointer;
+            transition: background 0.15s, border-color 0.15s;
+        }
+        .ff2-prev-brief-btn:hover {
+            background: #f1f5f9;
+            border-color: #cbd5e1;
+        }
+        .ff2-prev-brief-btn--active {
+            background: #eff6ff;
+            border-color: #3b82f6;
+        }
+        .ff2-prev-brief-btn__title {
+            font-weight: 500;
+            color: #1e293b;
+            font-size: 14px;
+            display: flex;
+            align-items: center;
+            gap: 6px;
+        }
+        .ff2-prev-brief-badge {
+            display: inline-block;
+            padding: 1px 5px;
+            font-size: 10px;
+            font-weight: 600;
+            border-radius: 3px;
+            text-transform: uppercase;
+            flex-shrink: 0;
+        }
+        .ff2-prev-brief-badge--wb {
+            background: #cb11ab;
+            color: #fff;
+        }
+        .ff2-prev-brief-badge--ozon {
+            background: #005bff;
+            color: #fff;
+        }
+        .ff2-prev-brief-btn__meta {
+            font-size: 12px;
+            color: #64748b;
+            margin-top: 2px;
+        }
+        .ff2-prev-main {
+            flex: 1;
+            display: flex;
+            flex-direction: column;
+            min-width: 0;
+        }
+        .ff2-prev-main__header {
+            margin-bottom: 12px;
+        }
+        .ff2-prev-items-title {
+            font-weight: 600;
+            color: #1e293b;
+        }
+        .ff2-prev-empty {
+            padding: 24px;
+            text-align: center;
+            color: #64748b;
+        }
+        /* === STOCK MODAL EXTRA STYLES === */
+        .ff2-stock-row-disabled {
+            opacity: 0.5;
+        }
+        .ff2-stock-row-warning {
+            background: #fff8f0;
+        }
+        /* === END NOMENCLATURE MODAL STYLES === */
+
+        /* === TOAST NOTIFICATIONS === */
+        .ff2-toast-container {
+            position: fixed;
+            right: 20px;
+            bottom: 20px;
+            z-index: 10000;
+            display: flex;
+            flex-direction: column;
+            gap: 8px;
+            pointer-events: none;
+        }
+        .ff2-toast {
+            padding: 10px 16px;
+            border-radius: 6px;
+            font-size: 14px;
+            box-shadow: 0 4px 12px rgba(0,0,0,0.15);
+            pointer-events: auto;
+            cursor: pointer;
+            animation: ff2-toast-in 0.25s ease-out;
+            max-width: 360px;
+        }
+        .ff2-toast.hiding {
+            animation: ff2-toast-out 0.2s ease-in forwards;
+        }
+        @keyframes ff2-toast-in {
+            from { opacity: 0; transform: translateY(10px); }
+            to { opacity: 1; transform: translateY(0); }
+        }
+        @keyframes ff2-toast-out {
+            from { opacity: 1; transform: translateY(0); }
+            to { opacity: 0; transform: translateY(-10px); }
+        }
+        .ff2-toast-success {
+            background: #dcfce7;
+            border: 1px solid #86efac;
+            color: #166534;
+        }
+        .ff2-toast-error {
+            background: #fee2e2;
+            border: 1px solid #fca5a5;
+            color: #991b1b;
+        }
+        .ff2-toast-info {
+            background: #dbeafe;
+            border: 1px solid #93c5fd;
+            color: #1e40af;
+        }
+        /* === END TOAST NOTIFICATIONS === */
+
+        .ff2-tab-row {
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            gap: 12px;
+            margin-bottom: 16px;
+            flex-wrap: wrap;
+        }
+        .ff2-tab-row .tabs {
+            margin-bottom: 0;
+        }
+        .ff2-brief-status {
+            font-size: 13px;
+            color: #475569;
+            line-height: 1.4;
+        }
+        .ff2-brief-status--issues {
+            color: #b45309;
+        }
+        .ff2-scope-indicator {
+            font-size: 13px;
+            color: #0f172a;
+            font-weight: 600;
+            white-space: nowrap;
+        }
+        .ff2-info-btn {
+            border: 1px solid #e2e8f0;
+            background: #f8fafc;
+            color: #475569;
+            width: 26px;
+            height: 26px;
+            border-radius: 50%;
+            cursor: pointer;
+            font-weight: 600;
+            line-height: 1;
+        }
+        .ff2-info-btn:hover {
+            background: #e2e8f0;
+        }
+        .ff2-actual-distribution-row {
+            display: flex;
+            align-items: center;
+            gap: 10px;
+            margin-top: 8px;
+            flex-wrap: wrap;
+        }
+        .ff2-actual-distribution-hint {
+            font-size: 12px;
+            color: #92400e;
+        }
+        .ff2-help-modal {
+            position: fixed;
+            inset: 0;
+            background: rgba(0,0,0,0.35);
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            z-index: 2000;
+        }
+        .ff2-help-modal[hidden] { display: none; }
+        .ff2-help-panel {
+            background: #fff7ed;
+            color: #7c2d12;
+            border: 1px solid #fed7aa;
+            border-radius: 12px;
+            padding: 18px 20px;
+            max-width: 520px;
+            width: 92vw;
+            box-shadow: 0 20px 40px rgba(0,0,0,0.18);
+        }
+        .ff2-help-panel h3 {
+            margin: 0 0 8px;
+            font-size: 18px;
+            color: #7c2d12;
+        }
+        .ff2-help-panel p {
+            margin: 6px 0;
+            color: #7c2d12;
+            line-height: 1.5;
+        }
+        .ff2-help-close {
+            display: inline-flex;
+            align-items: center;
+            gap: 6px;
+            margin-top: 10px;
+            border: 1px solid #e2e8f0;
+            background: #fff;
+            border-radius: 8px;
+            padding: 6px 10px;
+            cursor: pointer;
+        }
+        .ff2-defect-photos-grid {
+            display: grid;
+            grid-template-columns: repeat(auto-fill, minmax(140px, 1fr));
+            gap: 12px;
+            margin-top: 12px;
+        }
+        .ff2-defect-photo-card {
+            border: 1px solid #e2e8f0;
+            border-radius: 10px;
+            padding: 8px;
+            color: #334155;
+            background: #fff;
+            display: flex;
+            flex-direction: column;
+            gap: 6px;
+        }
+        .ff2-defect-photos-header {
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            gap: 10px;
+            flex-wrap: wrap;
+        }
+        .ff2-defect-photo-card__preview {
+            text-decoration: none;
+            color: inherit;
+            display: block;
+        }
+        .ff2-defect-photo-card img {
+            width: 100%;
+            height: 110px;
+            object-fit: cover;
+            border-radius: 8px;
+            display: block;
+            margin-bottom: 6px;
+        }
+        .ff2-defect-photo-card span {
+            font-size: 12px;
+            display: block;
+            line-height: 1.35;
+        }
+        .ff2-defect-photo-card__download {
+            align-self: flex-start;
+        }
+
+        /* === END BRIEF_FORM_V2 STYLES === */
+        @keyframes ff-hint-pulse{0%,100%{background:transparent}50%{background:#fca5a5}}
+        .ff-nomen-hint-link{animation:ff-hint-pulse .8s ease 3;}
+    </style>
+</head>
+<body class="cabinet-page">
+{% if stale_guard_enabled and stale_guard_url %}
+<div class="ff-brief-stale-banner"
+     data-ff-brief-stale-banner
+     role="status"
+     aria-live="polite">
+    <div class="ff-brief-stale-banner__title">Заявка обновлена ФФ</div>
+    <div class="ff-brief-stale-banner__text" data-ff-brief-stale-text>Данные устарели, обновите страницу, чтобы продолжить работу.</div>
+    <div class="ff-brief-stale-banner__notice" data-ff-brief-stale-notice hidden></div>
+    <button type="button" class="ff-brief-stale-banner__reload" data-ff-brief-stale-reload>Обновить страницу</button>
+</div>
+{% endif %}
+<!-- Используем ff-container cabinet-nomenclature как в номенклатуре для полной ширины -->
+<div class="ff-container cabinet-nomenclature"
+     data-ff2-mock="{{ '1' if ff2_is_mock | default(false) else '0' }}"
+     data-ff2-brief-id="{{ brief.id if brief else '' }}">
+
+    <div class="ff2-topline">
+        <div class="ff2-topline-nav">
+            <a class="btn btn-link" id="ff2-btn-go-cabinet" href="{{ url_for('cabinet') }}">&#8592; В личный кабинет</a>
+            <a class="btn btn-link" href="{{ url_for('ff_briefs_list') }}">К списку заявок</a>
+        </div>
+        <div class="ff2-topline-title">Лист товаров <span style="font-size:11px;font-weight:400;color:#92400e;margin-left:8px;">Если у вас в кабинете нет номенклатуры — <a href="/cabinet/nomenclature" class="ff-nomen-hint-link" style="color:#b45309;">Загрузите сначала</a></span></div>
+        <a href="https://t.me/fulfillment_lite_bot" target="_blank" rel="noopener" style="font-size:12px;color:#6b7280;text-decoration:none;opacity:.7;white-space:nowrap;" onmouseover="this.style.opacity='1'" onmouseout="this.style.opacity='.7'">💬 Поддержка</a>
+    </div>
+
+    <!-- Шапка заявки (поля идентификации) -->
+    <section class="ff2-brief-header" id="ff2-brief-header">
+        <div class="ff2-brief-header__title-row">
+            <div style="display:flex;align-items:center;gap:10px;">
+                <h2 class="ff2-brief-header__title">Шапка заявки</h2>
+                {% if brief %}
+                    <span class="status-badge status-{{ brief.status }}">{{ ff_status.label if ff_status else (brief.status | status_label('brief')) }}</span>
+                    <button type="button" class="ff2-info-btn" data-action="ff2-status-help" aria-label="Что означает статус?">?</button>
+                {% endif %}
+            </div>
+            {% if brief %}
+                {% set actual = actual_distribution or {} %}
+                {% set dv = distribution_versions or {} %}
+                <div class="ff2-actual-distribution-row">
+                    {% if actual.can_reallocate %}
+                        <a class="btn btn-secondary btn-small" href="{{ url_for('ff_brief_actual_distribution_view', brief_id=brief.id) }}">Распределение фактически принятого</a>
+                    {% else %}
+                        <button type="button" class="btn btn-secondary btn-small" disabled title="Нет оснований для перераспределения">Распределение фактически принятого</button>
+                    {% endif %}
+                    {% if actual.has_divergence %}
+                        <span class="ff2-actual-distribution-hint">Расхождение заявлено/принято: {{ actual.declared_total }} / {{ actual.accepted_total }}</span>
+                    {% endif %}
+                    {% if dv.approved_version_id %}
+                        {% set approved_vno = None %}
+                        {% for v in (dv.versions or []) if v.is_approved_pointer %}
+                            {% set approved_vno = v.version_no %}
+                        {% endfor %}
+                        <span class="ff2-actual-distribution-hint" style="color:#166534;">Распределение по факту: утверждено{% if approved_vno %} (v{{ approved_vno }}){% endif %}</span>
+                    {% elif dv.pending_count and dv.pending_count > 0 %}
+                        <span class="ff2-actual-distribution-hint" style="color:#9a3412;">Распределение по факту: на согласовании у ФФ ({{ dv.pending_count }})</span>
+                    {% elif actual.needs_distribution_setup %}
+                        <span class="ff2-actual-distribution-hint" style="color:#9a3412;">Распределение по факту: не заполнено</span>
+                    {% endif %}
+                </div>
+            {% endif %}
+            <button type="button" class="ff2-brief-header__toggle" id="ff2-brief-header-toggle">
+                Свернуть &#9650;
+            </button>
+        </div>
+        <div class="ff2-brief-header__content">
+            <div class="ff2-brief-header__grid">
+            <!-- Маркетплейс -->
+            <div class="ff2-brief-header__field">
+                <label class="ff2-brief-header__label" for="ff2-marketplace">
+                    Маркетплейс <span class="required">*</span>
+                </label>
+                <select id="ff2-marketplace" name="marketplace" class="ff2-brief-header__select">
+                    <option value="WB" selected>Wildberries</option>
+                    <option value="OZON">Ozon</option>
+                    <option value="OTHER">Другой</option>
+                </select>
+            </div>
+
+            <!-- Аккаунт продавца / ИП -->
+            <div class="ff2-brief-header__field">
+                <label class="ff2-brief-header__label" for="ff2-seller-account">
+                    Аккаунт продавца (ИП)
+                </label>
+                <select id="ff2-seller-account" name="seller_account" class="ff2-brief-header__select">
+                    <option value="">-- не выбран --</option>
+                    <!-- Опции будут заполняться динамически или из backend -->
+                </select>
+            </div>
+
+            <!-- Номер поставки -->
+            <div class="ff2-brief-header__field">
+                <div style="display:flex;align-items:center;gap:4px;">
+                    <label class="ff2-brief-header__label" for="ff2-supply-number">
+                        Номер поставки <span class="required">*</span>
+                    </label>
+                    <span class="ff2-hint-icon" tabindex="0" aria-label="Подсказка" data-tooltip="Если поставка уже создана в WB или Ozon — скопируйте номер оттуда. Если нет — введите любой свой номер, например дату или внутренний код.">?</span>
+                </div>
+                <input type="text" id="ff2-supply-number" name="title" class="ff2-brief-header__input" placeholder="Например: WB-12345678" maxlength="255" value="{{ form_state.title }}">
+                <div class="ff2-field-error" id="ff2-supply-number-error" hidden></div>
+            </div>
+
+            <!-- Дата отгрузки -->
+            <div class="ff2-brief-header__field">
+                <label class="ff2-brief-header__label" for="ff2-ship-date">
+                    Дата отгрузки <span class="required">*</span>
+                </label>
+                <input type="date" id="ff2-ship-date" name="planned_ship_date" class="ff2-brief-header__input">
+                <div class="ff2-field-error" id="ff2-ship-date-error" hidden></div>
+            </div>
+
+            <!-- Комментарий (растянут до конца строки) -->
+            <div class="ff2-brief-header__field ff2-field-comment">
+                <label class="ff2-brief-header__label" for="ff2-comment">
+                    Комментарий
+                </label>
+                <input type="text" id="ff2-comment" name="comment" class="ff2-brief-header__input" placeholder="Доп. информация по заявке..." maxlength="500">
+            </div>
+            </div><!-- /.ff2-brief-header__grid -->
+        </div><!-- /.ff2-brief-header__content -->
+    </section>
+
+    <!-- Табы Wildberries / Ozon (как в номенклатуре) -->
+    <div class="ff2-tab-row">
+        <div class="tabs">
+            <button class="tab-btn active" data-tab-target="ff2-tab-wb" id="ff2-tab-btn-wb">Wildberries</button>
+            <button class="tab-btn" data-tab-target="ff2-tab-ozon" id="ff2-tab-btn-ozon">Ozon</button>
+        </div>
+        <div class="ff2-scope-indicator" id="ff2-scope-indicator">Заявка: Wildberries</div>
+        {% set summary = brief_warning_summary or {} %}
+        {% set parts = [] %}
+        {% if summary.no_photo_items %}{% set _ = parts.append('Фото — ' ~ summary.no_photo_items ~ ' строк(и)') %}{% endif %}
+        {% if summary.no_ean_items %}{% set _ = parts.append('Баркод — ' ~ summary.no_ean_items ~ ' строк(и)') %}{% endif %}
+        {% if summary.no_supplier_items %}{% set _ = parts.append('Поставщик — ' ~ summary.no_supplier_items ~ ' строк(и)') %}{% endif %}
+        {% if summary.no_color_items %}{% set _ = parts.append('Цвет — ' ~ summary.no_color_items ~ ' строк(и)') %}{% endif %}
+        {% if summary.no_distribution_items %}{% set _ = parts.append('Распределение — ' ~ summary.no_distribution_items ~ ' строк(и)') %}{% endif %}
+        {% if summary.no_action_items %}{% set _ = parts.append('Что делать с товаром — ' ~ summary.no_action_items ~ ' строк(и)') %}{% endif %}
+        {% if summary.no_name_items %}{% set _ = parts.append('Наименование — ' ~ summary.no_name_items ~ ' строк(и)') %}{% endif %}
+        {% set has_warnings = summary.has_warnings or False %}
+        {% if not summary.has_items %}
+            {% set has_warnings = True %}
+        {% endif %}
+        <div class="ff2-brief-status {% if has_warnings %}ff2-brief-status--issues{% endif %}" id="ff2-brief-status">
+            <span id="ff2-brief-status-text">
+                {% if has_warnings %}
+                    {% if not summary.has_items %}
+                        Добавьте товары и заполните обязательные поля
+                    {% else %}
+                        В заявке есть незаполненные обязательные поля: {{ parts | join(' · ') }}
+                    {% endif %}
+                {% else %}
+                    Все обязательные поля в заявке заполнены
+                {% endif %}
+            </span>
+        </div>
+    </div>
+
+    <!-- Контент вкладки Wildberries -->
+    <section id="ff2-tab-wb" class="tab-panel ff2-tab-content active">
+        <div class="card">
+            <!-- Блок кнопок действий -->
+            <div style="padding: 12px 16px; border-bottom: 1px solid #e2e8f0;">
+                <div class="ff2-actions-group" id="ff2-actions-wb">
+                    <button type="button" class="btn btn-primary btn-small" id="ff2-btn-import-excel" title="Загрузить товары и распределение по городам из Excel-файла">
+                        Загрузить заявку из Excel
+                    </button>
+                    <a href="{{ url_for('ff_brief_wb_import_template') }}" class="btn btn-secondary btn-small" title="Скачать шаблон Excel для импорта WB">
+                        Скачать шаблон Excel
+                    </a>
+                    <button type="button" class="ff2-help-btn-orange" id="ff2-btn-help-excel" title="Как загрузить из Excel">?</button>
+                    <button type="button" class="ff2-help-btn-orange" id="ff2-btn-help-distribution" title="Распределение по городам">?</button>
+                    <button type="button" class="btn btn-nomenclature btn-small" id="ff2-btn-add-from-nomenclature" title="Добавить товары из заранее загруженной номенклатуры WB/Ozon">
+                        Добавить из номенклатуры
+                    </button>
+                    <button type="button" class="btn btn-primary btn-small" id="ff2-btn-add-from-previous" title="Скопировать товары из предыдущих заявок">
+                        Добавить из предыдущей заявки
+                    </button>
+                    <button type="button" class="btn btn-primary btn-small" id="ff2-btn-add-from-stock" title="Добавить товары из остатков склада">
+                        Добавить из остатка
+                    </button>
+                    <span style="font-size:11px;color:#92400e;white-space:nowrap;">Если у вас в кабинете нет номенклатуры — <a href="/cabinet/nomenclature" class="ff-nomen-hint-link" style="color:#b45309;">Загрузите сначала</a></span>
+                    <div class="ff2-actions-common" id="ff2-common-actions"
+                         {% if seller_perms is defined %}
+                         data-can-edit-items="{{ '1' if seller_perms.can_edit_items else '0' }}"
+                         data-can-submit-brief="{{ '1' if seller_perms.can_submit_brief else '0' }}"
+                         data-items-block-reason="{{ seller_perms.items_block_reason or '' }}"
+                         data-submit-block-reason="{{ seller_perms.submit_block_reason or '' }}"
+                         {% endif %}>
+                        <button type="button" class="btn btn-primary btn-small" id="ff2-btn-save-draft"
+                                {% if seller_perms is defined and not seller_perms.can_edit_items %}
+                                disabled
+                                title="{{ items_block_text or 'Сохранить текущее состояние как черновик' }}"
+                                {% else %}
+                                title="Сохранить текущее состояние как черновик"
+                                {% endif %}>
+                            Сохранить черновик
+                        </button>
+                        <button type="button" class="btn btn-primary btn-small" id="ff2-btn-submit"
+                                {% if seller_perms is defined and not seller_perms.can_submit_brief %}
+                                disabled
+                                title="{{ submit_block_text or 'Отправить заявку в работу' }}"
+                                {% else %}
+                                title="Отправить заявку в работу"
+                                {% endif %}>
+                            Отправить заявку
+                        </button>
+                        <button type="button" class="btn btn-info btn-small" id="ff2-btn-ai-check"
+                                {% if seller_perms is defined and not seller_perms.can_submit_brief %}
+                                disabled
+                                title="{{ submit_block_text or 'Запустить AI-проверку заявки' }}"
+                                {% else %}
+                                title="Запустить AI-проверку заявки"
+                                {% endif %}>
+                            AI-проверка заявки
+                        </button>
+                        {% if seller_perms is defined and (not seller_perms.can_submit_brief or not seller_perms.can_edit_items) %}
+                        <div class="ff2-actions-block-hint"
+                             style="flex-basis:100%;margin-top:6px;padding:8px 10px;background:#fffbeb;border:1px solid #fcd34d;border-radius:6px;color:#78350f;font-size:12px;line-height:1.4;">
+                            {% if not seller_perms.can_submit_brief and submit_block_text %}
+                                {{ submit_block_text }}
+                                {% if seller_perms.submit_block_reason == 'distribution_rework' and brief %}
+                                    <a href="{{ url_for('ff_brief_actual_distribution_view', brief_id=brief.id) }}"
+                                       style="color:#b45309;font-weight:500;margin-left:6px;">Открыть распределение →</a>
+                                {% endif %}
+                            {% elif not seller_perms.can_edit_items and items_block_text %}
+                                {{ items_block_text }}
+                            {% endif %}
+                        </div>
+                        {% endif %}
+                    </div>
+                </div>
+            </div>
+
+            <!-- Блок массовых действий -->
+            <div class="bulk-actions">
+                <div class="bulk-left">
+                    <span>Массовые действия:</span>
+                    <select id="ff2-bulk-action">
+                        <option value="">-- выберите --</option>
+                        <option value="delete">Удалить выбранные строки</option>
+                    </select>
+                    <button type="button" class="btn btn-secondary btn-small" id="ff2-bulk-apply" style="background:#e2e8f0;color:#1e293b;border-color:#cbd5e1;">Выполнить</button>
+                </div>
+                <div class="bulk-right">
+                    <button type="button" class="btn btn-secondary btn-small" id="ff2-fill-down" title="Взять значение активной ячейки и проставить во все пустые ячейки столбца" style="background:#e2e8f0;color:#1e293b;border-color:#cbd5e1;">
+                        Заполнить столбец
+                    </button>
+                    <button type="button" class="btn btn-secondary btn-small" id="ff2-add-row" title="Добавить пустую строку" style="background:#e2e8f0;color:#1e293b;border-color:#cbd5e1;">+ Строка</button>
+                    <div class="table-meta" id="ff2-table-meta-wb">Найдено строк: 0</div>
+                </div>
+            </div>
+
+            <!-- Таблица товаров WB -->
+            <div class="table-wrapper">
+                <table class="nomenclature-table" id="ff2-items-table-wb">
+                    <thead>
+                        <tr>
+                            <th class="col-select"><input type="checkbox" id="ff2-select-all-wb" title="Выбрать все"></th>
+                            <th>Фото</th>
+                            <th>Наименование <button type="button" class="filter-toggle" data-column="name" title="Фильтр">&#9207;</button></th>
+                            <th>Баркод (EAN) <button type="button" class="filter-toggle" data-column="ean" title="Фильтр">&#9207;</button></th>
+                            <th>Артикул <button type="button" class="filter-toggle" data-column="article" title="Фильтр">&#9207;</button></th>
+                            <th>Бренд <button type="button" class="filter-toggle" data-column="brand" title="Фильтр">&#9207;</button></th>
+                            <th>Поставщик <button type="button" class="filter-toggle" data-column="supplier" title="Фильтр">&#9207;</button></th>
+                            <th>Страна <button type="button" class="filter-toggle" data-column="country" title="Фильтр">&#9207;</button></th>
+                            <th>Цвет <button type="button" class="filter-toggle" data-column="color" title="Фильтр">&#9207;</button></th>
+                            <th>Размер <button type="button" class="filter-toggle" data-column="size" title="Фильтр">&#9207;</button></th>
+                            <th>Объем, л.</th>
+                            <th>Кол-во</th>
+                            <th>Распределение</th>
+                            <th>Склады</th>
+                            <th class="ff2-col-kiz-header">КИЗ</th>
+                            <th>Что делать с товаром</th>
+                            <th>Статус</th>
+                            <th></th>
+                        </tr>
+                    </thead>
+                    <tbody id="ff2-items-body-wb">
+                        <!-- Строки рендерятся из ff2State.wbItems через ff2RenderTable('wb') -->
+                        <tr><td colspan="18" class="table-empty">Добавьте товары из номенклатуры, Excel или поставки WB.</td></tr>
+                    </tbody>
+                </table>
+            </div>
+        </div>
+    </section>
+
+    <!-- Контент вкладки Ozon -->
+    <section id="ff2-tab-ozon" class="tab-panel ff2-tab-content">
+        <div class="card">
+            <!-- Блок кнопок действий для Ozon -->
+            <div style="padding: 12px 16px; border-bottom: 1px solid #e2e8f0;">
+                <div class="ff2-actions-group" id="ff2-actions-ozon">
+                    <button type="button" class="btn btn-primary btn-small" id="ff2-btn-import-ozon-excel" title="Загрузить товары из Excel-файла с номенклатурой Ozon">
+                        Загрузить номенклатуру Ozon из Excel
+                    </button>
+                    <a href="{{ url_for('ff_brief_ozon_import_template') }}" class="btn btn-secondary btn-small" title="Скачать шаблон Excel для импорта Ozon">
+                        Скачать шаблон Excel
+                    </a>
+                    <button type="button" class="btn btn-nomenclature btn-small" id="ff2-btn-add-from-nomenclature-ozon" title="Добавить товары из заранее загруженной номенклатуры Ozon">
+                        Добавить из номенклатуры
+                    </button>
+                    <button type="button" class="btn btn-primary btn-small" id="ff2-btn-add-from-previous-ozon" title="Скопировать товары из предыдущих заявок">
+                        Добавить из предыдущей заявки
+                    </button>
+                    <button type="button" class="btn btn-primary btn-small" id="ff2-btn-add-from-stock-ozon" title="Добавить товары из остатков склада">
+                        Добавить из остатка
+                    </button>
+                </div>
+            </div>
+
+            <!-- Блок массовых действий для Ozon -->
+            <div class="bulk-actions">
+                <div class="bulk-left">
+                    <span>Массовые действия:</span>
+                    <select id="ff2-bulk-action-ozon">
+                        <option value="">-- выберите --</option>
+                        <option value="delete">Удалить выбранные строки</option>
+                    </select>
+                    <button type="button" class="btn btn-secondary btn-small" id="ff2-bulk-apply-ozon" style="background:#e2e8f0;color:#1e293b;border-color:#cbd5e1;">Выполнить</button>
+                </div>
+                <div class="bulk-right">
+                    <button type="button" class="btn btn-secondary btn-small" id="ff2-fill-down-ozon" title="Взять значение активной ячейки и проставить во все пустые ячейки столбца" style="background:#e2e8f0;color:#1e293b;border-color:#cbd5e1;">
+                        Заполнить столбец
+                    </button>
+                    <button type="button" class="btn btn-secondary btn-small" id="ff2-add-row-ozon" title="Добавить пустую строку" style="background:#e2e8f0;color:#1e293b;border-color:#cbd5e1;">+ Строка</button>
+                    <div class="table-meta" id="ff2-table-meta-ozon">Найдено строк: 0</div>
+                </div>
+            </div>
+
+            <!-- Таблица товаров Ozon (заглушка) -->
+            <div class="table-wrapper">
+                <table class="nomenclature-table" id="ff2-items-table-ozon">
+                    <thead>
+                        <tr>
+                            <th class="col-select"><input type="checkbox" id="ff2-select-all-ozon" title="Выбрать все"></th>
+                            <th>Фото</th>
+                            <th>Наименование <button type="button" class="filter-toggle" data-column="name" title="Фильтр">&#9207;</button></th>
+                            <th>Баркод (EAN) <button type="button" class="filter-toggle" data-column="ean" title="Фильтр">&#9207;</button></th>
+                            <th>Артикул <button type="button" class="filter-toggle" data-column="article" title="Фильтр">&#9207;</button></th>
+                            <th>Бренд <button type="button" class="filter-toggle" data-column="brand" title="Фильтр">&#9207;</button></th>
+                            <th>Поставщик <button type="button" class="filter-toggle" data-column="supplier" title="Фильтр">&#9207;</button></th>
+                            <th>Страна <button type="button" class="filter-toggle" data-column="country" title="Фильтр">&#9207;</button></th>
+                            <th>Цвет <button type="button" class="filter-toggle" data-column="color" title="Фильтр">&#9207;</button></th>
+                            <th>Размер <button type="button" class="filter-toggle" data-column="size" title="Фильтр">&#9207;</button></th>
+                            <th>Объем, л.</th>
+                            <th>Кол-во</th>
+                            <th>Распределение</th>
+                            <th>Склады</th>
+                            <th class="ff2-col-kiz-header">КИЗ</th>
+                            <th>Что делать с товаром</th>
+                            <th>Статус</th>
+                            <th></th>
+                        </tr>
+                    </thead>
+                    <tbody id="ff2-items-body-ozon">
+                        <tr>
+                            <td colspan="18" class="table-empty">Добавьте товары из номенклатуры Ozon или Excel.</td>
+                        </tr>
+                    </tbody>
+                </table>
+            </div>
+        </div>
+    </section>
+
+    <!-- КИЗ и штрих-коды (PDF) -->
+    <section class="ff-card ff-card-slim">
+        <div class="ff-card-header ff-card-header--compact">
+            <h2 class="ff-card-title">
+                КИЗ и штрих-коды (PDF)
+                <span class="ff-tooltip-icon" title="В этот раздел загружаются готовые материалы для печати: КИЗ и любые штрих-коды, полученные от селлера. Fulfillment печатает их без изменений.">i</span>
+            </h2>
+        </div>
+        {% include 'ff/brief_kiz_panel.html' %}
+        {% if not brief %}
+            <p class="ff-muted ff-kiz-inline-hint" data-kiz-draft-hint>Сохраните черновик, чтобы загрузить файлы КИЗ.</p>
+        {% endif %}
+    </section>
+
+    {% if brief %}
+    <section class="ff-card ff-card-slim">
+        <div class="ff-card-header ff-card-header--compact ff2-defect-photos-header">
+            <h2 class="ff-card-title">Фото брака по приёмке</h2>
+            {% if real_acceptance_defect_photos %}
+                <a class="btn btn-secondary btn-small"
+                   href="{{ url_for('ff_brief_real_acceptance_photos_download', brief_id=brief.id) }}">
+                    Скачать все
+                </a>
+            {% endif %}
+        </div>
+        {% if real_acceptance_defect_photos %}
+            <div class="ff2-defect-photos-grid">
+                {% for photo in real_acceptance_defect_photos %}
+                    <article class="ff2-defect-photo-card">
+                        <a class="ff2-defect-photo-card__preview" href="{{ photo.url }}" target="_blank" rel="noopener">
+                            <img src="{{ photo.url }}" alt="Фото брака {{ loop.index }}">
+                            <span>{{ photo.uploaded_at_label or 'Без даты' }}</span>
+                            {% if photo.item_name %}
+                                <span>{{ photo.item_name }}</span>
+                            {% endif %}
+                        </a>
+                        <a class="btn btn-secondary btn-small ff2-defect-photo-card__download"
+                           href="{{ photo.url }}?download=1">
+                            Скачать
+                        </a>
+                    </article>
+                {% endfor %}
+            </div>
+        {% else %}
+            <p class="ff-muted">Фото брака пока не загружены.</p>
+        {% endif %}
+    </section>
+    {% endif %}
+
+    {% if brief %}
+        {% include 'ff/brief_documents_panel.html' %}
+    {% endif %}
+
+    <!-- Скрытый input для загрузки фото (один на страницу, переиспользуемый) -->
+    <input type="file" id="ff2-photo-input" accept="image/*" hidden>
+
+    <!-- Popup для увеличенного фото -->
+    <div id="ff2-photo-overlay" class="ff2-photo-overlay" hidden>
+        <div class="ff2-photo-overlay__backdrop"></div>
+        <div class="ff2-photo-overlay__content">
+            <img id="ff2-photo-overlay-img" src="" alt="Увеличенное фото">
+            <button type="button" class="ff2-photo-overlay__close" title="Закрыть">&times;</button>
+        </div>
+    </div>
+
+    <!-- Popup меню фильтра (один на страницу) -->
+    <div id="ff2-filter-menu" class="filter-menu hidden"></div>
+
+    <!-- Скрытый input для импорта Excel WB -->
+    <input type="file" id="ff2-import-wb-file" accept=".xlsx" hidden>
+
+    <!-- Скрытый input для импорта Excel/CSV Ozon -->
+    <input type="file" id="ff2-import-ozon-file" accept=".xlsx,.xls,.csv" hidden>
+
+    <!-- Фуллскрин-модалка импорта Excel WB -->
+    <div class="ff2-import-modal-overlay" id="ff2-import-overlay">
+        <div class="ff2-import-modal" role="dialog" aria-modal="true" aria-labelledby="ff2-import-title">
+            <!-- Header -->
+            <div class="ff2-import-modal__header">
+                <h3 class="ff2-import-modal__title" id="ff2-import-title">Импорт номенклатуры WB из Excel</h3>
+                <button type="button" class="ff2-import-modal__close" data-ff2-import-close title="Закрыть">&times;</button>
+            </div>
+            <!-- Body (scrollable) -->
+            <div class="ff2-import-modal__body">
+                <!-- Summary tags -->
+                <div class="ff2-import-summary">
+                    <span class="ff2-import-tag">Строк распознано: <strong id="ff2-import-total">0</strong></span>
+                    <span class="ff2-import-tag">В превью: <strong id="ff2-import-preview-count">0</strong></span>
+                </div>
+                <!-- Error message -->
+                <div id="ff2-import-error" class="ff2-import-error" hidden></div>
+                <!-- Meta sections: warnings, missing, duplicates -->
+                <div class="ff2-import-meta">
+                    <div class="ff2-import-meta-section">
+                        <h5>Предупреждения</h5>
+                        <ul id="ff2-import-warnings" class="ff2-import-meta-list"></ul>
+                    </div>
+                    <div class="ff2-import-meta-section">
+                        <h5>Пропущенные колонки</h5>
+                        <ul id="ff2-import-missing" class="ff2-import-meta-list"></ul>
+                    </div>
+                    <div class="ff2-import-meta-section">
+                        <h5>Дубликаты</h5>
+                        <ul id="ff2-import-duplicates" class="ff2-import-meta-list"></ul>
+                    </div>
+                </div>
+                <!-- Preview table -->
+                <div class="ff2-import-preview-header">
+                    <h5>Первые строки файла</h5>
+                    <span>До 50 строк для проверки перед импортом</span>
+                </div>
+                <div class="ff2-import-preview-table">
+                    <table>
+                        <thead>
+                            <!-- Порядок точно как в WB-выгрузке для копипаста -->
+                            <tr>
+                                <th>Бренд</th>
+                                <th>Предмет</th>
+                                <th>Код размера</th>
+                                <th>Арт. продавца</th>
+                                <th>Арт. WB</th>
+                                <th>Цвет</th>
+                                <th>Размер</th>
+                                <th>Баркод</th>
+                                <th>Состав</th>
+                                <th>Объём, л</th>
+                                <th>Поставщик</th>
+                                <th>Страна</th>
+                                <th>Кол-во</th>
+                                <th>Проблемы</th>
+                            </tr>
+                        </thead>
+                        <tbody id="ff2-import-preview-body">
+                            <tr><td colspan="14" style="color: #94a3b8;">Загрузите файл, чтобы увидеть превью</td></tr>
+                        </tbody>
+                    </table>
+                </div>
+            </div>
+            <!-- Footer (fixed at bottom) -->
+            <div class="ff2-import-modal__footer">
+                <div class="ff2-import-modal__footer-left">
+                    <label class="ff2-checkbox-label">
+                        <input type="checkbox" id="ff2-import-clear">
+                        Очистить текущие строки перед импортом
+                    </label>
+                </div>
+                <div class="ff2-import-modal__footer-right">
+                    <button type="button" class="btn btn-primary" id="ff2-import-apply" disabled>Импортировать в форму</button>
+                    <button type="button" class="btn btn-secondary" data-ff2-import-close>Отмена</button>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Модалка выбора из номенклатуры WB -->
+    <div class="ff2-nom-modal-overlay" id="ff2-nom-overlay">
+        <div class="ff2-nom-modal" role="dialog" aria-modal="true" aria-labelledby="ff2-nom-title">
+            <!-- Header -->
+            <div class="ff2-nom-modal__header">
+                <h3 class="ff2-nom-modal__title" id="ff2-nom-title">Добавить из номенклатуры Wildberries</h3>
+                <button type="button" class="ff2-nom-modal__close" data-ff2-nom-close title="Закрыть">&times;</button>
+            </div>
+            <!-- Body (scrollable) -->
+            <div class="ff2-nom-modal__body">
+                <!-- Toolbar -->
+                <div class="ff2-nom-toolbar">
+                    <form class="ff2-nom-search-form" id="ff2-nom-search-form">
+                        <input type="search" id="ff2-nom-search-input" class="ff2-nom-search-input" placeholder="Поиск по артикулу, баркоду, бренду...">
+                        <button type="submit" class="btn btn-secondary btn-small">Найти</button>
+                        <button type="button" class="btn btn-link btn-small" id="ff2-nom-search-reset" hidden>Сбросить</button>
+                    </form>
+                    <div class="ff2-nom-toolbar-right">
+                        <div id="ff2-nom-meta" class="ff2-nom-meta"></div>
+                        <button type="button" class="btn btn-secondary btn-small" id="ff2-nom-refresh">Обновить</button>
+                    </div>
+                </div>
+                <!-- Error message -->
+                <div id="ff2-nom-error" class="ff2-nom-error" hidden></div>
+                <!-- Table -->
+                <div class="ff2-nom-table-wrapper">
+                    <table class="ff2-nom-table">
+                        <thead id="ff2-nom-head">
+                            <tr>
+                                <th class="col-select"><input type="checkbox" id="ff2-nom-select-all"></th>
+                                <th class="col-photo">Фото</th>
+                                <th>Бренд</th>
+                                <th>Предмет</th>
+                                <th>Артикул продавца</th>
+                                <th>Артикул WB</th>
+                                <th>Размер</th>
+                                <th>Баркод</th>
+                                <th>Объем, л.</th>
+                                <th>Цвет</th>
+                                <th>Поставщик</th>
+                                <th>Страна</th>
+                            </tr>
+                        </thead>
+                        <tbody id="ff2-nom-body">
+                            <tr><td colspan="12" class="table-empty">Нажмите «Обновить» для загрузки номенклатуры.</td></tr>
+                        </tbody>
+                    </table>
+                </div>
+                <!-- Pager -->
+                <div class="ff2-nom-pager" id="ff2-nom-pager" hidden>
+                    <button type="button" class="btn btn-secondary btn-small" id="ff2-nom-prev">← Назад</button>
+                    <span class="ff2-nom-pager-info" id="ff2-nom-pager-info"></span>
+                    <button type="button" class="btn btn-secondary btn-small" id="ff2-nom-next">Вперёд →</button>
+                </div>
+            </div>
+            <!-- Footer -->
+            <div class="ff2-nom-modal__footer">
+                <div class="ff2-nom-modal__footer-left">
+                    <span id="ff2-nom-count">Выбрано: 0</span>
+                </div>
+                <div class="ff2-nom-modal__footer-right">
+                    <button type="button" class="btn btn-primary" id="ff2-nom-apply" disabled>Добавить выбранные в заявку</button>
+                    <button type="button" class="btn btn-secondary" data-ff2-nom-close>Отмена</button>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Модалка выбора из номенклатуры OZON -->
+    <div class="ff2-nom-modal-overlay" id="ff2-nom-ozon-overlay">
+        <div class="ff2-nom-modal" role="dialog" aria-modal="true" aria-labelledby="ff2-nom-ozon-title">
+            <!-- Header -->
+            <div class="ff2-nom-modal__header">
+                <h3 class="ff2-nom-modal__title" id="ff2-nom-ozon-title">Добавить из номенклатуры Ozon</h3>
+                <button type="button" class="ff2-nom-modal__close" data-ff2-nom-ozon-close title="Закрыть">&times;</button>
+            </div>
+            <!-- Body (scrollable) -->
+            <div class="ff2-nom-modal__body">
+                <!-- Toolbar -->
+                <div class="ff2-nom-toolbar">
+                    <form class="ff2-nom-search-form" id="ff2-nom-ozon-search-form">
+                        <input type="search" id="ff2-nom-ozon-search-input" class="ff2-nom-search-input" placeholder="Поиск по артикулу, SKU, баркоду, названию...">
+                        <button type="submit" class="btn btn-secondary btn-small">Найти</button>
+                        <button type="button" class="btn btn-link btn-small" id="ff2-nom-ozon-search-reset" hidden>Сбросить</button>
+                    </form>
+                    <div class="ff2-nom-toolbar-right">
+                        <div id="ff2-nom-ozon-meta" class="ff2-nom-meta"></div>
+                        <button type="button" class="btn btn-secondary btn-small" id="ff2-nom-ozon-refresh">Обновить</button>
+                    </div>
+                </div>
+                <!-- Error message -->
+                <div id="ff2-nom-ozon-error" class="ff2-nom-error" hidden></div>
+                <!-- Table -->
+                <div class="ff2-nom-table-wrapper">
+                    <table class="ff2-nom-table">
+                        <thead id="ff2-nom-ozon-head">
+                            <tr>
+                                <th class="col-select"><input type="checkbox" id="ff2-nom-ozon-select-all"></th>
+                                <th class="col-photo">Фото</th>
+                                <th>Артикул</th>
+                                <th>Ozon ID</th>
+                                <th>SKU</th>
+                                <th>Баркод</th>
+                                <th>Название</th>
+                                <th>Бренд</th>
+                                <th>Объем, л.</th>
+                            </tr>
+                        </thead>
+                        <tbody id="ff2-nom-ozon-body">
+                            <tr><td colspan="9" class="table-empty">Нажмите «Обновить» для загрузки номенклатуры.</td></tr>
+                        </tbody>
+                    </table>
+                </div>
+                <!-- Pager -->
+                <div class="ff2-nom-pager" id="ff2-nom-ozon-pager" hidden>
+                    <button type="button" class="btn btn-secondary btn-small" id="ff2-nom-ozon-prev">← Назад</button>
+                    <span class="ff2-nom-pager-info" id="ff2-nom-ozon-pager-info"></span>
+                    <button type="button" class="btn btn-secondary btn-small" id="ff2-nom-ozon-next">Вперёд →</button>
+                </div>
+            </div>
+            <!-- Footer -->
+            <div class="ff2-nom-modal__footer">
+                <div class="ff2-nom-modal__footer-left">
+                    <span id="ff2-nom-ozon-count">Выбрано: 0</span>
+                </div>
+                <div class="ff2-nom-modal__footer-right">
+                    <button type="button" class="btn btn-primary" id="ff2-nom-ozon-apply" disabled>Добавить выбранные в заявку</button>
+                    <button type="button" class="btn btn-secondary" data-ff2-nom-ozon-close>Отмена</button>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Модалка добавления из предыдущей заявки WB -->
+    <div class="ff2-nom-modal-overlay" id="ff2-prev-overlay">
+        <div class="ff2-nom-modal ff2-prev-modal" role="dialog" aria-modal="true" aria-labelledby="ff2-prev-title">
+            <!-- Header -->
+            <div class="ff2-nom-modal__header">
+                <h3 class="ff2-nom-modal__title" id="ff2-prev-title">Добавить из предыдущей заявки</h3>
+                <button type="button" class="ff2-nom-modal__close" data-ff2-prev-close title="Закрыть">&times;</button>
+            </div>
+            <!-- Body (scrollable) -->
+            <div class="ff2-nom-modal__body">
+                <!-- Layout: sidebar + main -->
+                <div class="ff2-prev-layout">
+                    <!-- Sidebar: список заявок -->
+                    <div class="ff2-prev-sidebar">
+                        <div class="ff2-prev-sidebar__header">
+                            <span class="ff2-prev-sidebar__title">Ваши заявки</span>
+                            <button type="button" class="btn btn-secondary btn-small" id="ff2-prev-refresh">Обновить</button>
+                        </div>
+                        <div id="ff2-prev-list" class="ff2-prev-list">
+                            <div class="ff2-prev-empty">Нажмите «Обновить» для загрузки заявок.</div>
+                        </div>
+                        <div id="ff2-prev-list-meta" class="ff2-prev-list-meta"></div>
+                    </div>
+                    <!-- Main: позиции выбранной заявки -->
+                    <div class="ff2-prev-main">
+                        <div class="ff2-prev-main__header">
+                            <span id="ff2-prev-items-title" class="ff2-prev-items-title">Выберите заявку слева</span>
+                        </div>
+                        <!-- Error message -->
+                        <div id="ff2-prev-error" class="ff2-nom-error" hidden></div>
+                        <!-- Table -->
+                        <div class="ff2-nom-table-wrapper">
+                            <table class="ff2-nom-table">
+                                <thead id="ff2-prev-head">
+                                    <tr>
+                                        <th class="col-select"><input type="checkbox" id="ff2-prev-select-all" disabled></th>
+                                        <th class="col-photo">Фото</th>
+                                        <th>Наименование</th>
+                                        <th>Артикул</th>
+                                        <th>Баркод</th>
+                                        <th>Бренд</th>
+                                        <th>Размер</th>
+                                        <th>Кол-во</th>
+                                    </tr>
+                                </thead>
+                                <tbody id="ff2-prev-body">
+                                    <tr><td colspan="8" class="table-empty">Выберите заявку слева, чтобы увидеть её позиции.</td></tr>
+                                </tbody>
+                            </table>
+                        </div>
+                    </div>
+                </div>
+            </div>
+            <!-- Footer -->
+            <div class="ff2-nom-modal__footer">
+                <div class="ff2-nom-modal__footer-left">
+                    <span id="ff2-prev-count">Выбрано: 0</span>
+                </div>
+                <div class="ff2-nom-modal__footer-right">
+                    <button type="button" class="btn btn-primary" id="ff2-prev-apply" disabled>Добавить выбранные в заявку</button>
+                    <button type="button" class="btn btn-secondary" data-ff2-prev-close>Отмена</button>
+                </div>
+            </div>
+        </div>
+    </div>
+
+</div>
+
+<!-- Модалка добавления из остатков склада -->
+<div class="ff2-nom-modal-overlay" id="ff2-stock-overlay">
+    <div class="ff2-nom-modal ff2-prev-modal" role="dialog" aria-modal="true" aria-labelledby="ff2-stock-title">
+        <!-- Header -->
+        <div class="ff2-nom-modal__header">
+            <h3 class="ff2-nom-modal__title" id="ff2-stock-title">Добавить товары из остатка</h3>
+            <button type="button" class="ff2-nom-modal__close" data-ff2-stock-close title="Закрыть">&times;</button>
+        </div>
+        <!-- Body (scrollable) -->
+        <div class="ff2-nom-modal__body">
+            <!-- Toolbar -->
+            <div class="ff2-nom-toolbar">
+                <div id="ff2-stock-meta" class="ff2-nom-meta"></div>
+                <div class="ff2-nom-toolbar-right">
+                    <input type="search" id="ff2-stock-search" class="ff2-nom-search-input" placeholder="Поиск по SKU/EAN/названию">
+                    <button type="button" class="btn btn-secondary btn-small" id="ff2-stock-search-btn">Найти</button>
+                    <button type="button" class="btn btn-link btn-small" id="ff2-stock-reset" hidden>Сбросить</button>
+                </div>
+            </div>
+            <!-- Controls -->
+            <div class="ff2-nom-controls">
+                <span id="ff2-stock-error" class="ff2-nom-error" role="alert"></span>
+            </div>
+            <!-- Table -->
+            <div class="ff2-nom-table-wrap">
+                <table class="ff2-nom-table">
+                    <thead>
+                        <tr>
+                            <th style="width:36px;"></th>
+                            <th>
+                                <label class="ff2-checkbox-label" style="gap:6px;">
+                                    <input type="checkbox" id="ff2-stock-header-select-all">
+                                    <span>Фото</span>
+                                </label>
+                            </th>
+                            <th>Название / Артикул <button type="button" class="filter-toggle" data-scope="stock" data-column="title" title="Фильтр">&#9207;</button></th>
+                            <th>EAN <button type="button" class="filter-toggle" data-scope="stock" data-column="ean" title="Фильтр">&#9207;</button></th>
+                            <th>Склад <button type="button" class="filter-toggle" data-scope="stock" data-column="warehouse_name" title="Фильтр">&#9207;</button></th>
+                            <th>Поставка <button type="button" class="filter-toggle" data-scope="stock" data-column="supply_label" title="Фильтр">&#9207;</button></th>
+                            <th>Принято <button type="button" class="filter-toggle" data-scope="stock" data-column="accepted_good" title="Фильтр">&#9207;</button></th>
+                            <th>Упаковано <button type="button" class="filter-toggle" data-scope="stock" data-column="packed_qty" title="Фильтр">&#9207;</button></th>
+                            <th>Доступно <button type="button" class="filter-toggle" data-scope="stock" data-column="available" title="Фильтр">&#9207;</button></th>
+                            <th style="width:100px;">Кол-во</th>
+                        </tr>
+                    </thead>
+                    <tbody id="ff2-stock-body">
+                        <tr><td colspan="10" class="ff2-nom-empty">Загружаем остатки…</td></tr>
+                    </tbody>
+                </table>
+            </div>
+        </div>
+        <!-- Footer -->
+        <div class="ff2-nom-modal__footer">
+            <div class="ff2-nom-modal__footer-left">
+                <span id="ff2-stock-count">Выбрано: 0</span>
+            </div>
+            <div class="ff2-nom-modal__footer-right">
+                <button type="button" class="btn btn-primary" id="ff2-stock-apply" disabled>Добавить в заявку</button>
+                <button type="button" class="btn btn-secondary" data-ff2-stock-close>Отмена</button>
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- AI-проверка модалка -->
+<div class="modal-overlay" id="ff2-ai-modal" hidden style="padding:0;">
+    <div class="modal ff-ai-modal-fullscreen" role="dialog" aria-modal="true" aria-labelledby="ff2-ai-title">
+        <div class="modal__header ff-ai-modal__header">
+            <h4 id="ff2-ai-title">AI-проверка заявки</h4>
+            <button type="button" class="btn btn-link" id="ff2-ai-close" title="Закрыть">×</button>
+        </div>
+        <div class="modal__body ff-ai-modal__body">
+            <div id="ff2-ai-progress" class="ff-ai-progress">
+                <div class="ff-ai-progress-bar">
+                    <div class="ff-ai-progress-bar__fill" id="ff2-ai-progress-fill"></div>
+                </div>
+                <div class="ff-ai-progress-text" id="ff2-ai-progress-text">Проверяем заявку...</div>
+            </div>
+            <div id="ff2-ai-error" class="alert alert-error" hidden></div>
+            <div id="ff2-ai-result" class="ff-ai-result" hidden>
+                <div class="ff-ai-summary">
+                    <span id="ff2-ai-summary-badge" class="ff-tag ff-tag-accent">Результат</span>
+                    <span id="ff2-ai-summary-text" class="ff-muted ff2-ai-summary-text"></span>
+                </div>
+                <div class="ff-ai-block">
+                    <h5 class="ff2-ai-section-title">Замечания</h5>
+                    <div id="ff2-ai-issues-empty" class="ff-muted">Замечаний нет.</div>
+                    <ul id="ff2-ai-issues-list" class="ff-ai-list"></ul>
+                </div>
+                <div class="ff-ai-block">
+                    <h5 class="ff2-ai-section-title">Нарушения правил</h5>
+                    <div id="ff2-ai-rules-empty" class="ff-muted">Нарушений не найдено.</div>
+                    <ul id="ff2-ai-rules-list" class="ff-ai-list"></ul>
+                </div>
+            </div>
+        </div>
+        <div class="modal__footer ff-ai-modal__footer">
+            <button type="button" class="btn btn-secondary" id="ff2-ai-close-footer">Закрыть</button>
+        </div>
+    </div>
+</div>
+
+<!-- Модалка распределения по складам -->
+<div id="ff2-distribution-modal" class="ff-distribution-modal" hidden>
+    <div class="ff-distribution-modal__content">
+        <button type="button" class="ff-distribution-modal__close" data-ff2-dist-action="close" aria-label="Закрыть">&times;</button>
+        <h3 class="ff-distribution-modal__title" id="ff2-dist-title"></h3>
+        <p class="ff-distribution-modal__summary">
+            Заявлено: <span id="ff2-dist-declared">0</span> &bull; Распределено: <span id="ff2-dist-allocated">0</span> &bull; Осталось: <span id="ff2-dist-remaining">0</span>
+        </p>
+        <div class="ff-distribution-hint" role="note">
+            <div class="ff-distribution-hint__title">Когда использовать это распределение</div>
+            <p class="ff-distribution-hint__text">
+                Эта форма нужна только для первого распределения, пока склад ещё не начал работу по заявке.
+                Если товар уже приняли или вернули на доработку, используйте страницу «Распределение фактически принятого».
+            </p>
+        </div>
+        <div id="ff2-dist-item-hint" class="ff-distribution-item-hint"></div>
+        <div id="ff2-dist-totals" class="ff-distribution-totals" hidden></div>
+        <div class="ff-distribution-available">
+            <span class="ff-distribution-available__label">Доступные склады:</span>
+            <div id="ff2-dist-available" class="ff-distribution-available__list"></div>
+        </div>
+        <div class="ff-distribution-tools">
+            <button type="button" class="btn btn-secondary btn-small" id="ff2-dist-even">Распределить поровну</button>
+            <button type="button" class="btn btn-secondary btn-small" id="ff2-dist-clear">Сбросить</button>
+            <button type="button" class="btn btn-secondary btn-small" id="ff2-dist-add">+ свой склад</button>
+        </div>
+        <div class="ff-distribution-table-wrapper">
+            <table class="ff-distribution-table">
+                <thead>
+                    <tr>
+                        <th>Склад</th>
+                        <th>Кол-во</th>
+                        <th class="ff-distribution-table__actions">Действия</th>
+                    </tr>
+                </thead>
+                <tbody id="ff2-dist-body"></tbody>
+            </table>
+        </div>
+        <div class="ff-distribution-actions">
+            <button type="button" class="btn btn-primary" id="ff2-dist-save">Сохранить распределение</button>
+            <button type="button" class="btn btn-secondary" id="ff2-dist-cancel">Отмена</button>
+        </div>
+    </div>
+</div>
+
+<!-- Toast контейнер -->
+<div id="ff2-toast-container" class="ff2-toast-container"></div>
+
+<!-- Модалка подсказки статусов -->
+<div class="ff2-help-modal" data-ff2-status-help hidden>
+    <div class="ff2-help-panel">
+        <h3>Что означает статус?</h3>
+        <p><strong>Черновик</strong> — заявка сохранена, но ещё не отправлена в Fulfillment. Можно менять товары, даты и файлы без ограничений.</p>
+        <p><strong>Новая заявка</strong> — заявка отправлена и видна Fulfillment, дальше она обрабатывается на складе.</p>
+        <p><strong>Согласование / Ошибки</strong> — заявка проверяется, может потребоваться доработка перед приёмкой.</p>
+        <button type="button" class="ff2-help-close" data-action="ff2-status-help-close">Закрыть</button>
+    </div>
+</div>
+
+<!-- Передача данных из backend -->
+<script>
+    var ff2DefaultWarehouses = {{ warehouses | default([]) | tojson }};
+    var ff2InitialHeaderState = {{ form_state | tojson }};
+    var ff2InitialStatus = "{{ brief.status if brief else '' }}";
+    var ff2InitialStatusLabel = "{{ ff_status.label if ff_status else (brief.status | status_label('brief') if brief else '') }}";
+</script>
+<script>
+    (function() {
+        const helpBtn = document.querySelector('[data-action="ff2-status-help"]');
+        const modal = document.querySelector('[data-ff2-status-help]');
+        const closeBtn = document.querySelector('[data-action="ff2-status-help-close"]');
+        if (helpBtn && modal) {
+            helpBtn.addEventListener('click', () => {
+                modal.hidden = false;
+            });
+        }
+        function close() {
+            if (modal) {
+                modal.hidden = true;
+            }
+        }
+        if (closeBtn) {
+            closeBtn.addEventListener('click', close);
+        }
+        if (modal) {
+            modal.addEventListener('click', (e) => {
+                if (e.target === modal) {
+                    close();
+                }
+            });
+        }
+        document.addEventListener('keydown', (e) => {
+            if (e.key === 'Escape') {
+                close();
+            }
+        });
+    })();
+</script>
+
+<!-- Модалка: Как загрузить из Excel -->
+<div class="ff2-import-modal-overlay" id="ff2-help-excel-overlay">
+    <div class="ff2-import-modal" style="max-width: 600px;">
+        <div class="ff2-import-modal__header">
+            <h3 class="ff2-import-modal__title">Как загрузить заявку из Excel</h3>
+            <button type="button" class="ff2-import-modal__close" data-ff2-help-close>&times;</button>
+        </div>
+        <div class="ff2-import-modal__body" style="padding: 20px 24px; font-size: 14px; line-height: 1.6;">
+            <h4 style="margin: 0 0 12px; font-size: 15px; color: #1e40af;">Быстрый способ (3 шага):</h4>
+            <ol style="margin: 0 0 20px; padding-left: 20px;">
+                <li style="margin-bottom: 8px;"><strong>Скачай шаблон заявки</strong> (кнопка рядом с загрузкой).</li>
+                <li style="margin-bottom: 8px;"><strong>Заполни строки</strong> в Excel/Google Sheets и <u>не меняй названия столбцов</u> в первой строке.<br>
+                    <span style="color: #059669;">Можно копировать строки из выгрузки Wildberries и вставлять в шаблон — колонки уже совпадают по порядку.</span>
+                </li>
+                <li style="margin-bottom: 8px;"><strong>Загрузи файл</strong> через «Загрузить из Excel» → проверь предпросмотр → <strong>Импортировать</strong>.</li>
+            </ol>
+            <p style="margin: 0 0 16px; padding: 10px; background: #f0fdf4; border-radius: 6px; color: #166534;">
+                <strong>Готово:</strong> заявка собрана. Останется указать то, что не хранится в Excel (фото, распределение — если требуется).
+            </p>
+
+            <h4 style="margin: 0 0 12px; font-size: 15px; color: #1e40af;">Что можно, а что нельзя:</h4>
+            <ul style="margin: 0 0 20px; padding-left: 20px; list-style: none;">
+                <li style="margin-bottom: 6px;">✅ Заполнять значения в ячейках (поставщик, страна, цвет, кол-во и т.д.)</li>
+                <li style="margin-bottom: 6px;">✅ Копировать/вставлять строки из выгрузки WB в шаблон</li>
+                <li style="margin-bottom: 6px;">❌ Удалять столбцы, переименовывать или менять их порядок</li>
+            </ul>
+
+            <h4 style="margin: 0 0 12px; font-size: 15px; color: #dc2626;">Частые ошибки:</h4>
+            <ul style="margin: 0; padding-left: 20px;">
+                <li style="margin-bottom: 8px;"><strong>«Всё уехало по колонкам»</strong> → вставляли не в тот шаблон или поменяли столбцы в первой строке.</li>
+                <li style="margin-bottom: 8px;"><strong>«Не подтянулся цвет/поставщик/страна»</strong> → проверь, что эти столбцы есть в файле и заполнены.</li>
+            </ul>
+        </div>
+        <div class="ff2-import-modal__footer" style="padding: 16px 24px; border-top: 1px solid #e2e8f0; text-align: right;">
+            <button type="button" class="btn btn-primary" data-ff2-help-close>Понял, закрыть</button>
+        </div>
+    </div>
+</div>
+
+<!-- Модалка: Распределение по складам/городам -->
+<div class="ff2-import-modal-overlay" id="ff2-help-distribution-overlay">
+    <div class="ff2-import-modal" style="max-width: 540px;">
+        <div class="ff2-import-modal__header" style="background: #fff7ed; border-bottom: 1px solid #fed7aa;">
+            <h3 class="ff2-import-modal__title" style="color: #c2410c;">Распределение по складам/городам</h3>
+            <button type="button" class="ff2-import-modal__close" data-ff2-help-dist-close>&times;</button>
+        </div>
+        <div class="ff2-import-modal__body" style="padding: 20px 24px; font-size: 14px; line-height: 1.6;">
+            <p style="margin: 0 0 16px;"><strong>Что это:</strong> в Excel можно указать, сколько штук отправить в каждый город/склад.</p>
+
+            <h4 style="margin: 0 0 10px; font-size: 14px; color: #1e40af;">Как добавить в Excel:</h4>
+            <ul style="margin: 0 0 16px; padding-left: 20px;">
+                <li style="margin-bottom: 6px;">Справа от колонки <strong>«Кол-во»</strong> добавь колонки с названиями городов: <code>Москва</code>, <code>Казань</code>, <code>Новосибирск</code>…</li>
+                <li style="margin-bottom: 6px;">В ячейках укажи количество для каждого города.</li>
+            </ul>
+
+            <div style="margin: 0 0 16px; padding: 12px; background: #fef3c7; border-radius: 6px; color: #92400e;">
+                <strong>Важно:</strong> сумма по городам должна равняться «Кол-во».<br>
+                Если <code>Кол-во = 100</code>, а <code>Москва 50 + Казань 30 = 80</code> → будет ошибка.
+            </div>
+
+            <h4 style="margin: 0 0 10px; font-size: 14px; color: #1e40af;">Правила названий:</h4>
+            <ul style="margin: 0 0 16px; padding-left: 20px;">
+                <li style="margin-bottom: 6px;">Пиши аккуратно: <code>Москва</code> и <code>москва</code> — разные значения.</li>
+                <li style="margin-bottom: 6px;">Убирай лишние пробелы в начале/конце.</li>
+                <li style="margin-bottom: 6px;">Добавляй только нужные города — не надо все 1119 городов России.</li>
+            </ul>
+
+            <p style="margin: 0; padding: 10px; background: #f0fdf4; border-radius: 6px; color: #166534;">
+                После импорта распределение можно поправить кнопкой <strong>«Распределить»</strong> в строке товара.
+            </p>
+        </div>
+        <div class="ff2-import-modal__footer" style="padding: 16px 24px; border-top: 1px solid #e2e8f0; text-align: right;">
+            <button type="button" class="btn btn-primary" data-ff2-help-dist-close>Понял</button>
+        </div>
+    </div>
+</div>
+<script>
+(function() {
+    var overlay = document.getElementById('ff2-help-distribution-overlay');
+    var btn = document.getElementById('ff2-btn-help-distribution');
+    if (!overlay || !btn) return;
+    function open(e) { e.stopPropagation(); overlay.classList.add('active'); document.body.classList.add('ff2-modal-open'); }
+    function close() { overlay.classList.remove('active'); document.body.classList.remove('ff2-modal-open'); }
+    btn.addEventListener('click', open);
+    overlay.querySelectorAll('[data-ff2-help-dist-close]').forEach(function(el) { el.addEventListener('click', close); });
+    overlay.addEventListener('click', function(e) { if (e.target === overlay) close(); });
+    document.addEventListener('keydown', function(e) { if (e.key === 'Escape' && overlay.classList.contains('active')) close(); });
+})();
+</script>
+
+<!-- Подключение JS -->
+<script src="{{ url_for('static', filename='js/ui_animations.js') }}?v=2"></script>
+<script src="{{ url_for('static', filename='js/ff_kiz_panel.js') }}"></script>
+{% if stale_guard_enabled and stale_guard_url %}
+<script>
+window.ffBriefsStaleGuardConfig = {
+    statusUrl: {{ stale_guard_url | tojson }},
+    initialStatus: {{ (brief.status if brief else '') | tojson }},
+    briefId: {{ brief.id | tojson }},
+    pollIntervalMs: 15000
+};
+</script>
+<script src="{{ url_for('static', filename='js/ff_briefs_stale_guard.js') }}?v=20260414a"></script>
+{% endif %}
+<script src="{{ url_for('static', filename='js/ff_brief_form_v2.js') }}?v=2"></script>
+    <link rel="stylesheet" href="/static/css/cookie_consent.css">
+    <script src="/static/js/cookie_consent.js" defer></script>
+</body>
+</html>
